@@ -120,10 +120,10 @@ Config.MeleeTrail = {
 -- ไม่ฟื้นระหว่างด่าน; ได้เกราะใหม่ตอนเริ่มแมตช์ และตอน respawn ที่ฐาน (จบ wave โดยไม่มีใครชุบ)
 -- Model = โมเดลใน Assets.Armors ที่สวมบนตัวละครตอนเกราะยังเหลือ (หลุดร่วงเมื่อเกราะหมด)
 Config.Armors = {
-	Leather = { Name = "เกราะหนัง", Durability = 25, Model = "LeatherArmor" },
-	Chain = { Name = "เกราะโซ่", Durability = 50 },
-	Iron = { Name = "เกราะเหล็ก", Durability = 75 },
-	LegendArmor = { Name = "เกราะในตำนาน", Durability = 100 },
+	Leather = { Name = "Leather Armor", Durability = 25, Model = "LeatherArmor" },
+	Chain = { Name = "Chain Armor", Durability = 50 },
+	Iron = { Name = "Iron Armor", Durability = 75 },
+	LegendArmor = { Name = "Legendary Armor", Durability = 100 },
 }
 
 ---------------------------------------------------------------- Progression (เฟส 3, GDD ข้อ 3-5)
@@ -146,20 +146,20 @@ Config.Ranks = {
 -- Available = false: ยังไม่มีระบบต่อสู้จริง — แสดงเป็น "เร็ว ๆ นี้" ใส่ loadout ไม่ได้
 Config.Items = {
 	-- ดาบมาคู่กับโล่เสมอ (ไม่มีโล่แยกใน loadout) — ดู Config.Weapons.Sword.Shield
-	Sword = { Name = "ดาบโล่", Rank = "Bronze", Cost = 3, Kind = "Weapon", Upgradable = true, Order = 1, Model = "Sword", Desc = "คอมโบ 3 จังหวะ, คลิกขวาค้างยกโล่", TouchDesc = "คอมโบ 3 จังหวะ, กดปุ่มโล่ค้างเพื่อยกโล่" },
-	Bow = { Name = "ธนู", Rank = "Bronze", Cost = 3, Kind = "Weapon", Upgradable = true, Order = 2, Model = "Bow", Desc = "กดค้างง้าง ยิงไกล — ใส่แล้วได้ลูกธนู 1 ชุดให้เอง" },
+	Sword = { Name = "Sword & Shield", Rank = "Bronze", Cost = 3, Kind = "Weapon", Upgradable = true, Order = 1, Model = "Sword", Desc = "3-hit combo, hold right-click to block", TouchDesc = "3-hit combo, hold the Shield button to block" },
+	Bow = { Name = "Bow", Rank = "Bronze", Cost = 3, Kind = "Weapon", Upgradable = true, Order = 2, Model = "Bow", Desc = "Hold to draw, long range — comes with 1 arrow pack" },
 	-- ลูกธนู: ใส่ได้เฉพาะเมื่อมีธนู และมีธนูต้องมีอย่างน้อย 1 ชุด (Progression.ValidateLoadout)
-	ExtraArrows = { Name = "ลูกธนู", Rank = "Bronze", Cost = 1, Kind = "Ammo", Repeatable = true, Arrows = 12, Order = 3, Model = "Arrow", Desc = "12 ดอกต่อชุด" },
-	Potion = { Name = "ยาฟื้น HP", Rank = "Bronze", Cost = 2, Kind = "Consumable", Charges = 2, Heal = 50, Order = 5, Icon = "🧪", Desc = "2 ขวด ขวดละ +50 HP (ปุ่ม F)", TouchDesc = "2 ขวด ขวดละ +50 HP (แตะช่องยาเพื่อดื่ม)" },
-	Leather = { Name = "เกราะหนัง", Rank = "Bronze", Cost = 2, Kind = "Armor", Upgradable = true, Order = 6, Model = "LeatherArmor", Icon = "🦺", Desc = "เกราะ 25" },
-	Spear = { Name = "หอก", Rank = "Silver", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 7, Icon = "🔱", Desc = "ระยะตีไกล", Available = false },
-	Chain = { Name = "เกราะโซ่", Rank = "Silver", Cost = 4, Kind = "Armor", Upgradable = true, Order = 8, Icon = "⛓️", Desc = "เกราะ 50" },
-	Crossbow = { Name = "หน้าไม้", Rank = "Gold", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 9, Icon = "🏹", Desc = "แรงแต่ยิงช้า", Available = false },
-	Hammer = { Name = "ค้อนสองมือ", Rank = "Gold", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 10, Icon = "🔨", Desc = "ทุบแรง", Available = false },
-	Musket = { Name = "ปืนคาบศิลา", Rank = "Platinum", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 11, Model = "Musket", Desc = "สไนเปอร์ บรรจุ 3 วิ", Available = false },
-	Iron = { Name = "เกราะเหล็ก", Rank = "Platinum", Cost = 6, Kind = "Armor", Upgradable = true, Order = 12, Icon = "🛡️", Desc = "เกราะ 75" },
-	LegendSword = { Name = "ดาบในตำนาน", Rank = "Legend", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 13, Icon = "⚔️", Desc = "", Available = false },
-	LegendArmor = { Name = "เกราะในตำนาน", Rank = "Legend", Cost = 7, Kind = "Armor", Upgradable = true, Order = 14, Icon = "👑", Desc = "เกราะ 100" },
+	ExtraArrows = { Name = "Arrows", Rank = "Bronze", Cost = 1, Kind = "Ammo", Repeatable = true, Arrows = 12, Order = 3, Model = "Arrow", Desc = "12 arrows per pack" },
+	Potion = { Name = "Healing Potion", Rank = "Bronze", Cost = 2, Kind = "Consumable", Charges = 2, Heal = 50, Order = 5, Icon = "🧪", Desc = "2 bottles, +50 HP each (F key)", TouchDesc = "2 bottles, +50 HP each (tap the potion slot to drink)" },
+	Leather = { Name = "Leather Armor", Rank = "Bronze", Cost = 2, Kind = "Armor", Upgradable = true, Order = 6, Model = "LeatherArmor", Icon = "🦺", Desc = "Armor 25" },
+	Spear = { Name = "Spear", Rank = "Silver", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 7, Icon = "🔱", Desc = "Long reach", Available = false },
+	Chain = { Name = "Chain Armor", Rank = "Silver", Cost = 4, Kind = "Armor", Upgradable = true, Order = 8, Icon = "⛓️", Desc = "Armor 50" },
+	Crossbow = { Name = "Crossbow", Rank = "Gold", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 9, Icon = "🏹", Desc = "Strong but slow to fire", Available = false },
+	Hammer = { Name = "Warhammer", Rank = "Gold", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 10, Icon = "🔨", Desc = "Heavy smash", Available = false },
+	Musket = { Name = "Musket", Rank = "Platinum", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 11, Model = "Musket", Desc = "Sniper, 3s reload", Available = false },
+	Iron = { Name = "Iron Armor", Rank = "Platinum", Cost = 6, Kind = "Armor", Upgradable = true, Order = 12, Icon = "🛡️", Desc = "Armor 75" },
+	LegendSword = { Name = "Legendary Sword", Rank = "Legend", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 13, Icon = "⚔️", Desc = "", Available = false },
+	LegendArmor = { Name = "Legendary Armor", Rank = "Legend", Cost = 7, Kind = "Armor", Upgradable = true, Order = 14, Icon = "👑", Desc = "Armor 100" },
 }
 
 Config.Loadout = {
@@ -277,7 +277,8 @@ Config.Monsters = {
 		WalkSpeed = 9,
 		AttackRange = 9,
 		AttackCooldown = 3,
-		Sweep = { Radius = 14, ArcDegrees = 220 },
+		-- Telegraph: วินาทีที่ยืนนิ่งโชว์พื้นที่โจมตีสีแดงก่อนเริ่มท่าฟัน (ให้ผู้เล่นมีเวลาหลบ)
+		Sweep = { Radius = 14, ArcDegrees = 220, Telegraph = 0.8 },
 		Summon = { Interval = 18, Kind = "Goblin", Count = 4 },
 		Weapon = { Model = "Sword", Hand = "Right", Scale = 1.7 }, -- โมเดลดาบยาวขึ้น 1.3 เท่าแล้ว (1.7 x 1.3 ~ ขนาดเดิม 2.2)
 		AttackAnim = { Name = "SwordSlash2", Start = 0.4, Hit = 0.8, End = 1.2, Speed = 0.6 },
@@ -323,6 +324,40 @@ Config.Map = {
 	WallMinY = 11, -- ตำแหน่งที่สูงกว่านี้ = อยู่บนกำแพง/ป้อมมุม (ทางเดินบนกำแพงสูง 16)
 }
 
+-- ประตูป้อม (GateService): เปิดอยู่ตอนเริ่ม -> ปิดเองเมื่อชาวบ้านเข้ามาครบ, ผู้เล่นเปิด/ปิดด้วยคันโยกด้านใน
+-- ปิดอยู่: monster ข้างนอกตีประตูแทนฐาน (ดาเมจ = BaseDamage) พลังหมด = พังทันที ศัตรูบุกเข้าได้
+Config.Gate = {
+	Stages = { [1] = true },
+	MaxHP = 300,
+	PlaneZ = -66, -- ตำแหน่งบานประตู (ผิวนอกกำแพงหน้า = -67): Z มากกว่านี้ = ด้านใน
+	HalfWidth = 8, -- ช่องประตู X = -8..8
+	Height = 14,
+	FloorY = 0.2,
+	SwingTime = 1.2,
+	AutoCloseTimeout = 25, -- ชาวบ้านยังเข้าไม่ครบก็ปิดเองเมื่อครบเวลานี้ (วินาทีหลังเริ่มแมตช์)
+	Lever = Vector3.new(11.5, 0.2, -53), -- คันโยกด้านใน ข้างช่องประตู
+	LeverRange = 8,
+}
+
+-- ฉากเปิดด่าน: ชาวบ้านวิ่งหนี monster เข้ามาหลบในป้อมช่วงนับถอยหลัง (VillagerService)
+Config.Villagers = {
+	Stages = { [1] = true },
+	Count = 6,
+	Stagger = 0.35, -- ออกวิ่งห่างกันคนละเท่านี้ (วินาที)
+	Speed = 20,
+	StartZ = -150, -- เริ่มบนถนนหน้าป้อม พอให้เห็นจากประตู/กำแพง และถึงป้อมก่อน wave 1
+	StartDepth = 25,
+	StartSpreadX = 18,
+	Shelter = Vector3.new(0, 3, 38), -- จุดหลบท้ายป้อม (หลังจุดเกิดผู้เล่น)
+	ShelterColumns = 3,
+	ShelterSpacing = 4,
+	Shouts = { "Help!", "Run!", "Monsters are coming!", "Open the gate!" },
+	SafeShout = "Please protect us!",
+	SkinColors = { Color3.fromRGB(234, 184, 146), Color3.fromRGB(204, 142, 105), Color3.fromRGB(160, 100, 70), Color3.fromRGB(255, 204, 153) },
+	ShirtColors = { Color3.fromRGB(150, 85, 50), Color3.fromRGB(70, 110, 60), Color3.fromRGB(180, 160, 110), Color3.fromRGB(90, 90, 140), Color3.fromRGB(160, 60, 60), Color3.fromRGB(120, 120, 120) },
+	PantsColors = { Color3.fromRGB(90, 65, 45), Color3.fromRGB(60, 60, 60), Color3.fromRGB(110, 90, 70) },
+}
+
 -- ทีม + หาผู้เล่นข้าม server (GDD ข้อ 2 Party & Matchmaking, เฟส 4)
 Config.Party = {
 	MaxSize = 3,
@@ -337,7 +372,7 @@ Config.Party = {
 Config.Waves = {
 	PlayerScale = { 0.5, 0.75, 1.0 }, -- ตัวคูณจำนวน monster สำหรับ 1/2/3 คน
 	StartDelay = 8,
-	BreakTime = 15,
+	BreakTime = 8,
 	SpawnInterval = 1.2,
 	ResultTime = 20, -- รวมเวลาเปิดหีบในด่าน (RewardUi) ก่อนกลับ Lobby
 	-- จำนวนต่อ wave สำหรับทีม 3 คน (คูณ PlayerScale ตามจำนวนผู้เล่น; Boss มี 1 ตัวเสมอ)
@@ -435,7 +470,7 @@ local function mergeBalance(target, patch, path, stats)
 			stats.Applied += 1
 		else
 			stats.Skipped += 1
-			warn(string.format("[Balance] ข้าม %s (ไม่มีในค่า default หรือชนิดไม่ตรง)", where))
+			warn(string.format("[Balance] skipped %s (not in defaults or wrong type)", where))
 		end
 	end
 end
@@ -447,14 +482,14 @@ local function applyBalance(json)
 	local HttpService = game:GetService("HttpService")
 	local ok, patch = pcall(HttpService.JSONDecode, HttpService, json)
 	if not ok or type(patch) ~= "table" then
-		warn("[Balance] JSON อ่านไม่ได้ — ใช้ค่า default ทั้งหมด:", patch)
+		warn("[Balance] could not parse JSON — using all defaults:", patch)
 		return
 	end
 	local stats = { Applied = 0, Skipped = 0 }
 	for section, value in patch do
 		if not BALANCE_SECTIONS[section] then
 			stats.Skipped += 1
-			warn(string.format("[Balance] ข้ามหมวด %s (ทับผ่าน ConfigService ไม่ได้)", tostring(section)))
+			warn(string.format("[Balance] skipped section %s (cannot be overridden via ConfigService)", tostring(section)))
 		elseif type(Config[section]) == "table" and type(value) == "table" then
 			mergeBalance(Config[section], value, section, stats)
 		elseif type(Config[section]) == type(value) and type(value) == "number" then
@@ -462,10 +497,10 @@ local function applyBalance(json)
 			stats.Applied += 1
 		else
 			stats.Skipped += 1
-			warn(string.format("[Balance] ข้าม %s (ชนิดไม่ตรง)", tostring(section)))
+			warn(string.format("[Balance] skipped %s (wrong type)", tostring(section)))
 		end
 	end
-	print(string.format("[Balance] ใช้ค่าจาก ConfigService %d ค่า, ข้าม %d", stats.Applied, stats.Skipped))
+	print(string.format("[Balance] applied %d values from ConfigService, skipped %d", stats.Applied, stats.Skipped))
 end
 
 do
@@ -484,7 +519,7 @@ do
 			if ok and type(result) == "string" then
 				json = result
 			elseif not ok then
-				warn("[Balance] โหลด ConfigService ไม่ได้ — ใช้ค่า default:", result)
+				warn("[Balance] could not load ConfigService — using defaults:", result)
 			end
 			applyBalance(json)
 			ReplicatedStorage:SetAttribute(BALANCE_ATTRIBUTE, json) -- "" = ใช้ค่า default

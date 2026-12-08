@@ -129,8 +129,8 @@ local function buildGui(board)
 	}, board)
 	local root = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(20, 22, 28), BackgroundTransparency = 0.1, BorderSizePixel = 0 }, gui)
 	make("UIPadding", { PaddingTop = UDim.new(0, 16), PaddingBottom = UDim.new(0, 16), PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24) }, root)
-	text({ Size = UDim2.new(1, 0, 0, 52), Text = "🏆 อันดับ EXP ทั้งเกม", TextSize = 40, TextColor3 = Color3.fromRGB(255, 196, 64) }, root)
-	statusLabel = text({ Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 52), Text = "กำลังโหลด...", TextSize = 20, TextColor3 = Color3.fromRGB(170, 170, 170) }, root)
+	text({ Size = UDim2.new(1, 0, 0, 52), Text = "🏆 Top EXP — All Players", TextSize = 40, TextColor3 = Color3.fromRGB(255, 196, 64) }, root)
+	statusLabel = text({ Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 52), Text = "Loading...", TextSize = 20, TextColor3 = Color3.fromRGB(170, 170, 170) }, root)
 	local list = make("Frame", { Size = UDim2.new(1, 0, 1, -86), Position = UDim2.fromOffset(0, 86), BackgroundTransparency = 1 }, root)
 	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	for index = 1, TOP_COUNT do
@@ -169,7 +169,7 @@ end
 local function refreshBoard()
 	local ordered = getStore()
 	if not ordered then
-		statusLabel.Text = "โหลดอันดับไม่ได้ (DataStore ใช้ไม่ได้)"
+		statusLabel.Text = "Couldn't load rankings (DataStore unavailable)"
 		return
 	end
 	local ok, entries = pcall(function()
@@ -177,7 +177,7 @@ local function refreshBoard()
 	end)
 	if not ok then
 		warn("[Leaderboard] read failed:", entries)
-		statusLabel.Text = "โหลดอันดับไม่ได้ — จะลองใหม่"
+		statusLabel.Text = "Couldn't load rankings — retrying"
 		return
 	end
 	local userIds = {}
@@ -194,13 +194,13 @@ local function refreshBoard()
 		row.Frame.Visible = userId ~= nil
 		if userId then
 			local rank = Progression.Rank(entry.value)
-			row.Name.Text = nameCache[userId] or ("ผู้เล่น " .. userId)
+			row.Name.Text = nameCache[userId] or ("Player " .. userId)
 			row.Rank.Text = string.format("%s %s", rank.Icon or "", rank.Name)
 			row.Rank.TextColor3 = rank.Color
 			row.Exp.Text = string.format("%d EXP", entry.value)
 		end
 	end
-	statusLabel.Text = #entries == 0 and "ยังไม่มีใครติดอันดับ — ไปสู้กันเลย!" or "อัปเดตทุก 1 นาที"
+	statusLabel.Text = #entries == 0 and "No one ranked yet — go fight!" or "Updates every minute"
 end
 
 -- เรียกเฉพาะ Lobby

@@ -33,28 +33,28 @@ local MUTED = Color3.fromRGB(150, 156, 168)
 local ARROWS = "ExtraArrows"
 
 local REASON_TEXT = {
-	Points = "แต้มเกิน 12",
-	Weapons = "ต้องมีอาวุธ 1–5 ชิ้น",
-	Armor = "ใส่เกราะได้ชุดเดียว",
-	Duplicate = "ใส่ไอเท็มนี้ซ้ำไม่ได้",
-	Locked = "มีไอเท็มที่ยังไม่ปลดล็อค",
-	Unavailable = "มีไอเท็มที่ยังใช้ไม่ได้",
-	NeedsBow = "ลูกธนูต้องใส่คู่กับธนู",
-	NoArrows = "ธนูต้องมีลูกธนูอย่างน้อย 1 ชุด",
-	InMatch = "จัด Loadout ได้เฉพาะใน Lobby",
-	NotEnoughParts = "ชิ้นส่วนไม่พอ",
-	MaxLevel = "เลเวลเต็มแล้ว",
-	Busy = "รอสักครู่",
-	NotLoaded = "กำลังโหลดข้อมูลผู้เล่น...",
+	Points = "Over 12 points",
+	Weapons = "Need 1–5 weapons",
+	Armor = "Only one armor allowed",
+	Duplicate = "Can't equip this item twice",
+	Locked = "Contains a locked item",
+	Unavailable = "Contains an item that isn't available yet",
+	NeedsBow = "Arrows require a bow",
+	NoArrows = "A bow needs at least 1 arrow pack",
+	InMatch = "Loadout can only be changed in the Lobby",
+	NotEnoughParts = "Not enough parts",
+	MaxLevel = "Already max level",
+	Busy = "Please wait",
+	NotLoaded = "Loading player data...",
 }
 
 local TABS = {
-	{ Id = "All", Text = "ทั้งหมด" },
-	{ Id = "Weapon", Text = "อาวุธ" },
-	{ Id = "Armor", Text = "เกราะ" },
-	{ Id = "Consumable", Text = "ไอเท็ม" },
+	{ Id = "All", Text = "All" },
+	{ Id = "Weapon", Text = "Weapons" },
+	{ Id = "Armor", Text = "Armor" },
+	{ Id = "Consumable", Text = "Items" },
 }
-local KIND_TEXT = { Weapon = "อาวุธ", Armor = "เกราะ", Consumable = "ไอเท็มเสริม", Ammo = "ลูกธนู" }
+local KIND_TEXT = { Weapon = "Weapons", Armor = "Armor", Consumable = "Item", Ammo = "Arrows" }
 
 local player = Players.LocalPlayer
 local gui
@@ -229,7 +229,7 @@ local function addItem(id)
 			return
 		end
 		if used + item.Cost > points then
-			setMessage("แต้มไม่พอ", true)
+			setMessage("Not enough points", true)
 			LoadoutUi.Refresh()
 			return
 		end
@@ -252,12 +252,12 @@ local function addItem(id)
 	local need = item.Cost + (id == "Bow" and Config.Items[ARROWS].Cost or 0)
 	local free = points - used + (replaced and Config.Items[replaced].Cost or 0)
 	if need > free then
-		setMessage(string.format("แต้มไม่พอ — ต้องการอีก %d แต้ม", need - free), true)
+		setMessage(string.format("Not enough points — need %d more", need - free), true)
 		LoadoutUi.Refresh()
 		return
 	end
 	if item.Kind == "Weapon" and weaponCount() >= Config.Loadout.MaxWeapons then
-		setMessage(string.format("ใส่อาวุธได้สูงสุด %d ชิ้น", Config.Loadout.MaxWeapons), true)
+		setMessage(string.format("Up to %d weapons", Config.Loadout.MaxWeapons), true)
 		LoadoutUi.Refresh()
 		return
 	end
@@ -330,9 +330,9 @@ local function upgrade(id)
 	local ok, reason = Remotes.UpgradeItem:InvokeServer(id)
 	busy = false
 	if ok then
-		setMessage(string.format("อัพเกรด %s แล้ว!", Config.Items[id].Name))
+		setMessage(string.format("Upgraded %s!", Config.Items[id].Name))
 	else
-		setMessage(REASON_TEXT[reason] or "อัพเกรดไม่ได้", true)
+		setMessage(REASON_TEXT[reason] or "Can't upgrade", true)
 	end
 	LoadoutUi.Refresh()
 end
@@ -389,7 +389,7 @@ local function filledRow(id, order, keyNumber)
 	local row = button({ Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = id == selectedId and Color3.fromRGB(40, 50, 68) or ROW_COLOR, Text = "", LayoutOrder = order, AutoButtonColor = false }, slotList)
 	iconBox(row, id, keyNumber)
 	text({ Size = UDim2.new(1, -150, 1, 0), Position = UDim2.fromOffset(48, 0), Text = item.Name, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, row)
-	local cost = text({ Size = UDim2.fromOffset(54, 22), Position = UDim2.new(1, -96, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Text = item.Cost .. " แต้ม", TextSize = 12, TextColor3 = Color3.fromRGB(205, 210, 220), BackgroundTransparency = 0, BackgroundColor3 = DARK }, row)
+	local cost = text({ Size = UDim2.fromOffset(54, 22), Position = UDim2.new(1, -96, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Text = item.Cost .. " pts", TextSize = 12, TextColor3 = Color3.fromRGB(205, 210, 220), BackgroundTransparency = 0, BackgroundColor3 = DARK }, row)
 	corner(cost, 11)
 	local remove = button({ Size = UDim2.fromOffset(32, 32), Position = UDim2.new(1, -4, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Text = "X", TextSize = 15, BackgroundColor3 = Color3.fromRGB(48, 53, 66) }, row)
 	remove.Activated:Connect(function()
@@ -422,7 +422,7 @@ local function arrowRow(order)
 	iconBox(row, ARROWS)
 	local name = text({ Size = UDim2.new(1, -170, 0, 22), Position = UDim2.fromOffset(48, 3), Text = "", RichText = true, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left }, row)
 	name.Text = string.format('%s <font color="#FFC440">×%d</font>', item.Name, bundles * item.Arrows)
-	text({ Size = UDim2.new(1, -170, 0, 16), Position = UDim2.fromOffset(48, 25), Text = string.format("%d ดอกต่อชุด · ชุดละ %d แต้ม", item.Arrows, item.Cost), TextSize = 11, FontFace = FONT_REGULAR, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, row)
+	text({ Size = UDim2.new(1, -170, 0, 16), Position = UDim2.fromOffset(48, 25), Text = string.format("%d arrows per pack · %d pts each", item.Arrows, item.Cost), TextSize = 11, FontFace = FONT_REGULAR, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, row)
 	local canAdd = Progression.LoadoutCost(draft) + item.Cost <= Config.Loadout.Points
 	local minus = button({ Size = UDim2.fromOffset(32, 32), Position = UDim2.new(1, -112, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Text = "−", TextSize = 20, BackgroundColor3 = Color3.fromRGB(48, 53, 66), TextColor3 = bundles > 1 and Color3.new(1, 1, 1) or MUTED }, row)
 	text({ Size = UDim2.fromOffset(40, 32), Position = UDim2.new(1, -78, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Text = tostring(bundles), TextSize = 18 }, row)
@@ -458,7 +458,7 @@ local function refreshSlots()
 		filledRow(id, nextOrder(), index)
 	end
 	for index = #weapons + 1, Config.Loadout.MaxWeapons do
-		emptyRow(index == #weapons + 1 and (compact and "แตะเพื่อเลือกอาวุธจากคลัง" or "เลือกอาวุธทางขวา") or "ว่าง", nextOrder(), index == #weapons + 1, "Weapon")
+		emptyRow(index == #weapons + 1 and (compact and "Tap to pick a weapon from the Armory" or "Pick a weapon on the right") or "Empty", nextOrder(), index == #weapons + 1, "Weapon")
 	end
 	if table.find(draft, "Bow") then
 		arrowRow(nextOrder())
@@ -466,13 +466,13 @@ local function refreshSlots()
 	if armor then
 		filledRow(armor, nextOrder())
 	else
-		emptyRow("เกราะ (ไม่ใส่ก็ได้)", nextOrder(), false, "Armor")
+		emptyRow("Armor (optional)", nextOrder(), false, "Armor")
 	end
 	for _, id in extras do
 		filledRow(id, nextOrder())
 	end
 	if #extras == 0 then
-		emptyRow("ไอเท็มเสริม (ไม่ใส่ก็ได้)", nextOrder(), false, "Consumable")
+		emptyRow("Item (optional)", nextOrder(), false, "Consumable")
 	end
 end
 
@@ -535,17 +535,17 @@ local function refreshCards()
 			end
 		end
 		if item.Available == false then
-			card.Status.Text, card.Status.TextColor3 = "เร็ว ๆ นี้", MUTED
+			card.Status.Text, card.Status.TextColor3 = "Coming soon", MUTED
 		elseif locked then
-			card.Status.Text, card.Status.TextColor3 = "🔒 ปลดล็อคที่ " .. item.Rank, MUTED
+			card.Status.Text, card.Status.TextColor3 = "🔒 " .. item.Rank .. " rank", MUTED
 		elseif equipped then
-			card.Status.Text, card.Status.TextColor3 = "✓ ใส่อยู่ · แตะเพื่อถอด", BLUE
+			card.Status.Text, card.Status.TextColor3 = "✓ Equipped", BLUE
 		elseif need > free then
-			card.Status.Text, card.Status.TextColor3 = string.format("ต้องการอีก %d แต้ม", need - free), MUTED
+			card.Status.Text, card.Status.TextColor3 = string.format("Need %d more pts", need - free), MUTED
 		elseif item.Kind == "Armor" and need < item.Cost then
-			card.Status.Text, card.Status.TextColor3 = "แตะเพื่อเปลี่ยนชุด", Color3.fromRGB(200, 205, 215)
+			card.Status.Text, card.Status.TextColor3 = "Tap to swap", Color3.fromRGB(200, 205, 215)
 		else
-			card.Status.Text, card.Status.TextColor3 = "แตะเพื่อใส่", Color3.fromRGB(200, 205, 215)
+			card.Status.Text, card.Status.TextColor3 = "Tap to equip", Color3.fromRGB(200, 205, 215)
 		end
 	end
 	for tabId, tab in tabs do
@@ -568,9 +568,9 @@ local function statsFor(id, level)
 			return {}
 		end
 		local value = math.round(armor.Durability * bonus)
-		return { { "ค่าเกราะ", value / 100, tostring(value) } }
+		return { { "Armor", value / 100, tostring(value) } }
 	elseif item.Kind == "Consumable" then
-		return { { "ฟื้น HP", (item.Heal or 0) / 100, string.format("+%d × %d ขวด", item.Heal or 0, item.Charges or 1) } }
+		return { { "Heal", (item.Heal or 0) / 100, string.format("+%d × %d bottles", item.Heal or 0, item.Charges or 1) } }
 	end
 	local w = Config.Weapons[id]
 	if not w then
@@ -586,22 +586,22 @@ local function statsFor(id, level)
 			total += hit.Windup + hit.Strike + hit.Recover
 		end
 		local perSecond = #w.Combo / total
-		speedScore, speedText = perSecond / 3, string.format("%.1f ครั้ง/วิ", perSecond)
+		speedScore, speedText = perSecond / 3, string.format("%.1f hits/s", perSecond)
 		range = w.Range
-		slowWalk, slowText = w.Shield and w.Shield.WalkSpeed, "ยกโล่"
+		slowWalk, slowText = w.Shield and w.Shield.WalkSpeed, "Blocking"
 	else
 		minDamage, maxDamage = w.MinDamage, w.MaxDamage
-		speedScore, speedText = 1 / w.ChargeTime / 3, string.format("ง้างสุด %.1f วิ", w.ChargeTime)
+		speedScore, speedText = 1 / w.ChargeTime / 3, string.format("Full draw %.1fs", w.ChargeTime)
 		range = w.MaxSpeed ^ 2 / w.Gravity -- ระยะไกลสุดบนพื้นราบ
-		slowWalk, slowText = w.DrawWalkSpeed, "ตอนง้าง"
+		slowWalk, slowText = w.DrawWalkSpeed, "Drawing"
 	end
 	minDamage, maxDamage = math.round(minDamage * bonus), math.round(maxDamage * bonus)
 	local rangeText = range >= 100 and string.format("~%d studs", math.round(range / 100) * 100) or string.format("%g studs", range)
 	return {
-		{ "ดาเมจ", maxDamage / 50, string.format("%d–%d", minDamage, maxDamage) },
-		{ "ความเร็ว", speedScore, speedText },
-		{ "ระยะ", math.log10(range) / 3, rangeText },
-		{ "ความเร็ววิ่ง", (slowWalk or BASE_WALK) / BASE_WALK, slowWalk and string.format("%s %d", slowText, slowWalk) or "ปกติ" },
+		{ "Damage", maxDamage / 50, string.format("%d–%d", minDamage, maxDamage) },
+		{ "Speed", speedScore, speedText },
+		{ "Range", math.log10(range) / 3, rangeText },
+		{ "Move speed", (slowWalk or BASE_WALK) / BASE_WALK, slowWalk and string.format("%s %d", slowText, slowWalk) or "Normal" },
 	}
 end
 
@@ -625,12 +625,12 @@ local function refreshDetail()
 
 	local locked = isLocked(id)
 	local lv = profile.Levels[id] or 0
-	local parts = { KIND_TEXT[item.Kind] or item.Kind, item.Cost .. " แต้ม" }
+	local parts = { KIND_TEXT[item.Kind] or item.Kind, item.Cost .. " pts" }
 	if item.Upgradable then
 		local bonus = math.round(lv * Config.Upgrade.BonusPerLevel * 100)
 		table.insert(parts, 1, string.format("Lv %d", lv))
 		if bonus > 0 then
-			table.insert(parts, 2, string.format("+%d%% %s", bonus, item.Kind == "Armor" and "เกราะ" or "ดาเมจ"))
+			table.insert(parts, 2, string.format("+%d%% %s", bonus, item.Kind == "Armor" and "Armor" or "Damage"))
 		end
 	end
 	detail.Info.Text = table.concat(parts, "  ·  ")
@@ -655,12 +655,12 @@ local function refreshDetail()
 	detail.Upgrade.Visible = item.Upgradable == true
 	if costParts then
 		detail.PartsFill.Size = UDim2.fromScale(math.clamp(have / costParts, 0, 1), 1)
-		detail.PartsLabel.Text = string.format("ชิ้นส่วน %d / %d", have, costParts)
-		detail.Upgrade.Text = canUpgrade and string.format("อัพเกรด → Lv %d", lv + 1) or "ชิ้นส่วนไม่พอ"
+		detail.PartsLabel.Text = string.format("Parts %d / %d", have, costParts)
+		detail.Upgrade.Text = canUpgrade and string.format("Upgrade → Lv %d", lv + 1) or "Not enough parts"
 	else
 		detail.PartsFill.Size = UDim2.fromScale(1, 1)
-		detail.PartsLabel.Text = string.format("เต็ม (%d)", have)
-		detail.Upgrade.Text = "เลเวลเต็ม"
+		detail.PartsLabel.Text = string.format("Max (%d)", have)
+		detail.Upgrade.Text = "Max level"
 	end
 	detail.CanUpgrade = canUpgrade
 	detail.Upgrade.AutoButtonColor = canUpgrade
@@ -671,13 +671,13 @@ local function refreshDetail()
 	local equipped = table.find(draft, id) ~= nil
 	local action = detail.Action
 	if item.Available == false then
-		action.Text, action.BackgroundColor3 = "เร็ว ๆ นี้", Color3.fromRGB(48, 53, 66)
+		action.Text, action.BackgroundColor3 = "Coming soon", Color3.fromRGB(48, 53, 66)
 	elseif locked then
 		action.Text, action.BackgroundColor3 = "🔒 " .. item.Rank, Color3.fromRGB(48, 53, 66)
 	elseif equipped then
-		action.Text, action.BackgroundColor3 = "ถอดออก", Color3.fromRGB(60, 66, 82)
+		action.Text, action.BackgroundColor3 = "Remove", Color3.fromRGB(60, 66, 82)
 	else
-		action.Text, action.BackgroundColor3 = "ใส่", BLUE
+		action.Text, action.BackgroundColor3 = "Equip", BLUE
 	end
 end
 
@@ -692,12 +692,12 @@ function LoadoutUi.Refresh()
 	local over = used > points
 	pointsLabel.Text = string.format("%d / %d", used, points)
 	pointsLabel.TextColor3 = over and RED or Color3.new(1, 1, 1)
-	pointsSub.Text = string.format("ใช้ไป %d จาก %d แต้ม · เหลือ %d", used, points, math.max(0, points - used))
+	pointsSub.Text = string.format("Used %d of %d pts · %d left", used, points, math.max(0, points - used))
 	for index, segment in segments do
 		segment.BackgroundColor3 = index <= used and (over and RED or BLUE) or Color3.fromRGB(40, 44, 56)
 	end
 	if pageTabs.Equipped then
-		pageTabs.Equipped.Text = string.format("ที่ใส่อยู่ %d/%d", used, points)
+		pageTabs.Equipped.Text = string.format("Equipped %d/%d", used, points)
 	end
 
 	refreshSlots()
@@ -710,13 +710,13 @@ function LoadoutUi.Refresh()
 	if os.clock() < messageUntil then
 		textValue, color = message, messageIsError and RED or GREEN
 	elseif not valid then
-		textValue, color = (REASON_TEXT[reason] or "Loadout ไม่ถูกต้อง") .. " — ยังไม่บันทึก", RED
+		textValue, color = (REASON_TEXT[reason] or "Invalid loadout") .. " — not saved", RED
 	elseif saveError then
-		textValue, color = (REASON_TEXT[saveError] or "บันทึกไม่ได้"), RED
+		textValue, color = (REASON_TEXT[saveError] or "Couldn't save"), RED
 	elseif busy or not same(draft, profile.Loadout) then
-		textValue, color = "กำลังบันทึก...", ACCENT
+		textValue, color = "Saving...", ACCENT
 	else
-		textValue, color = "✓ บันทึกแล้ว", GREEN
+		textValue, color = "✓ Saved", GREEN
 	end
 	statusLabel.Text = textValue
 	statusLabel.TextColor3 = color
@@ -815,7 +815,7 @@ local function build()
 		local pageBar = make("Frame", { Size = UDim2.fromOffset(330, 40), Position = UDim2.fromOffset(12, 8), BackgroundTransparency = 1 }, panel)
 		make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, pageBar)
 		for index, id in { "Equipped", "Inventory" } do
-			local b = button({ Size = UDim2.fromOffset(0, 40), AutomaticSize = Enum.AutomaticSize.X, Text = id == "Equipped" and "ที่ใส่อยู่" or "คลัง", TextSize = 17, LayoutOrder = index, BackgroundColor3 = Color3.fromRGB(38, 42, 54) }, pageBar, 20)
+			local b = button({ Size = UDim2.fromOffset(0, 40), AutomaticSize = Enum.AutomaticSize.X, Text = id == "Equipped" and "Equipped" or "Armory", TextSize = 17, LayoutOrder = index, BackgroundColor3 = Color3.fromRGB(38, 42, 54) }, pageBar, 20)
 			make("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, b)
 			b.Activated:Connect(function()
 				showPage(id)
@@ -830,7 +830,7 @@ local function build()
 		right = pages.Inventory
 	else
 		text({ Size = UDim2.fromOffset(300, 40), Position = UDim2.fromOffset(22, 12), Text = "LOADOUT", TextSize = 32, TextXAlignment = Enum.TextXAlignment.Left }, panel)
-		text({ Size = UDim2.fromOffset(300, 20), Position = UDim2.fromOffset(170, 24), Text = "คลังอาวุธ", TextSize = 15, FontFace = FONT_REGULAR, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, panel)
+		text({ Size = UDim2.fromOffset(300, 20), Position = UDim2.fromOffset(170, 24), Text = "Armory", TextSize = 15, FontFace = FONT_REGULAR, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, panel)
 		make("Frame", { Size = UDim2.new(1, -40, 0, 1), Position = UDim2.fromOffset(20, 64), BackgroundColor3 = Color3.fromRGB(46, 51, 64), BorderSizePixel = 0 }, panel)
 		left = make("Frame", { Size = UDim2.new(0, LEFT_W, 1, -86), Position = UDim2.fromOffset(20, 76), BackgroundTransparency = 1 }, panel)
 		local rightX = 20 + LEFT_W + 20
@@ -839,7 +839,7 @@ local function build()
 
 	-- ซ้าย: แต้ม + ช่องอุปกรณ์ (มือถือ: แต้มเป็นคอลัมน์ซ้าย ช่องอุปกรณ์เลื่อนได้ทางขวา)
 	pointsLabel = text({ Size = UDim2.fromOffset(90, 34), Text = "", TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, AutomaticSize = Enum.AutomaticSize.X }, left)
-	text({ Size = UDim2.fromOffset(60, 34), Position = UDim2.fromOffset(92, 2), Text = "แต้ม", TextSize = 14, TextColor3 = Color3.fromRGB(200, 205, 215), TextXAlignment = Enum.TextXAlignment.Left }, left)
+	text({ Size = UDim2.fromOffset(60, 34), Position = UDim2.fromOffset(92, 2), Text = "pts", TextSize = 14, TextColor3 = Color3.fromRGB(200, 205, 215), TextXAlignment = Enum.TextXAlignment.Left }, left)
 	local bar = make("Frame", { Size = UDim2.new(1, 0, 0, 10), Position = UDim2.fromOffset(0, 40), BackgroundTransparency = 1 }, left)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, bar)
 	segments = {}
@@ -859,7 +859,7 @@ local function build()
 		slotList = make("Frame", { Size = UDim2.new(1, 0, 1, -128), Position = UDim2.fromOffset(0, 78), BackgroundTransparency = 1 }, left)
 	end
 	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, slotList)
-	local reset = button({ Size = UDim2.fromOffset(140, 36), Position = UDim2.new(0, 0, 1, -36), Text = "ชุดเริ่มต้น", TextSize = 14, BackgroundColor3 = Color3.fromRGB(40, 44, 56), TextColor3 = Color3.fromRGB(205, 210, 220) }, left)
+	local reset = button({ Size = UDim2.fromOffset(140, 36), Position = UDim2.new(0, 0, 1, -36), Text = "Default set", TextSize = 14, BackgroundColor3 = Color3.fromRGB(40, 44, 56), TextColor3 = Color3.fromRGB(205, 210, 220) }, left)
 	reset.Activated:Connect(function()
 		draft = table.clone(Config.Loadout.Starter)
 		changed()

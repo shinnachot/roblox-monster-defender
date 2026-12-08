@@ -22,6 +22,8 @@ local ProgressionService = require(script.Parent.ProgressionService)
 local DataService = require(script.Parent.DataService)
 local ServerMode = require(script.Parent.ServerMode)
 local MatchmakingService = require(script.Parent.MatchmakingService)
+local VillagerService = require(script.Parent.VillagerService)
+local GateService = require(script.Parent.GateService)
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 
@@ -140,6 +142,8 @@ local function runMatch(stage, participants)
 	local options = { Stage = stage, PlayerCount = playerCount }
 
 	setPhase("Countdown", Config.Waves.StartDelay)
+	VillagerService.StartIntro(stage) -- ชาวบ้านวิ่งหนีเข้าป้อมช่วงนับถอยหลัง
+	GateService.Setup(stage) -- ประตูป้อม: เปิดอยู่ แล้วปิดเองเมื่อชาวบ้านเข้ามาครบ
 	waitSeconds(Config.Waves.StartDelay)
 	local startedAt = os.clock()
 
@@ -184,6 +188,8 @@ end
 
 local function returnToLobby()
 	MonsterService.ClearAll()
+	VillagerService.Clear()
+	GateService.Clear()
 	BaseService.Reset()
 	for _, player in Players:GetPlayers() do
 		if PlayerService.InMatch(player) then
@@ -262,7 +268,7 @@ local function sendToLobby(players)
 	local ok = MatchmakingService.Teleport(players, nil, returnData)
 	if not ok then
 		for _, player in players do
-			player:Kick("กลับ Lobby ไม่สำเร็จ — กรุณาเข้าเกมใหม่ (ความคืบหน้าบันทึกแล้ว)")
+			player:Kick("Couldn't return to the Lobby — please rejoin (your progress is saved)")
 		end
 	end
 end
@@ -276,7 +282,7 @@ function WaveService.StartMatchServer()
 		warn("[WaveService] return teleport failed:", player.Name, result, message)
 		returnAttempts[player] = (returnAttempts[player] or 0) + 1
 		if returnAttempts[player] > 3 then
-			player:Kick("กลับ Lobby ไม่สำเร็จ — กรุณาเข้าเกมใหม่ (ความคืบหน้าบันทึกแล้ว)")
+			player:Kick("Couldn't return to the Lobby — please rejoin (your progress is saved)")
 		else
 			task.delay(2, sendToLobby, { player })
 		end

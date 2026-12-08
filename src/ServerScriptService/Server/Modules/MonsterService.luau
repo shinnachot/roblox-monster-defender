@@ -13,6 +13,7 @@ local Assets = ReplicatedStorage.Assets
 local PlayerService = require(script.Parent.PlayerService)
 local BaseService = require(script.Parent.BaseService)
 local MonsterNav = require(script.Parent.MonsterNav)
+local GateService = require(script.Parent.GateService)
 
 local MonsterService = {}
 
@@ -370,7 +371,7 @@ local function findBlockingPlayer(m)
 	local best, bestDist
 	for _, player in Players:GetPlayers() do
 		local char, _, root = PlayerService.GetTargetParts(player)
-		if char then
+		if char and not GateService.Separates(pos, root.Position) then
 			local to = flat(root.Position - pos)
 			local dist = to.Magnitude
 			local sameLevel = math.abs(root.Position.Y - pos.Y) <= Config.AI.MeleeHeightReach
@@ -391,6 +392,12 @@ local function validateTarget(m, leash)
 		return nil
 	end
 	local char, _, root = PlayerService.GetTargetParts(m.Target)
+	-- ประตูปิดกั้นอยู่: เดินไปหาไม่ได้ (ตัวยิงไกลยังยิงคนบนกำแพงต่อได้)
+	if char and GateService.Separates(m.Root.Position, root.Position)
+		and not (m.Cfg.Ranged and MonsterNav.IsElevated(root.Position))
+	then
+		char = nil
+	end
 	if char and (MonsterNav.IsElevated(root.Position) or flat(root.Position - m.Root.Position).Magnitude <= leash) then
 		return root
 	end
@@ -400,26 +407,37 @@ end
 
 ---------------------------------------------------------------- AI: ประชิด
 
-local function meleeAttack(m, now, targetPlayer, targetPos)
+-- hitGate = ตีประตูป้อมแทนฐาน (เมื่อไม่มีเป้าผู้เล่น)
+local function meleeAttack(m, now, targetPlayer, targetPos, hitGate)
 	local cfg = m.Cfg
 	local seg = cfg.AttackAnim
 	local hitDelay, duration = Config.SegmentTiming(seg)
-	m.NextAttack = now + cfg.AttackCooldown
-	m.BusyUntil = now + duration
+	-- ฟันกวาด: ยืนนิ่งโชว์พื้นที่โจมตีสีแดงก่อน (lead วินาที) แล้วค่อยเริ่มท่าฟัน
+	local lead = cfg.Sweep and cfg.Sweep.Telegraph or 0
+	m.NextAttack = now + cfg.AttackCooldown + lead
+	m.BusyUntil = now + lead + duration
 	stop(m)
 	face(m, targetPos)
-	if m.Attack then
-		m.Attack:Play(0.1, 1, seg.Speed)
-		m.Attack.TimePosition = seg.Start
-		task.delay(duration, function()
-			if not m.Dead then
-				m.Attack:Stop(0.2)
-			end
-		end)
+	if cfg.Sweep then
+		Remotes.AttackTelegraph:FireAllClients(m.Root.CFrame, cfg.Sweep.Radius, cfg.Sweep.ArcDegrees, lead + hitDelay)
 	end
-	Remotes.WorldSound:FireAllClients(cfg.AttackSound, m.Root.Position)
+	task.delay(lead, function()
+		if m.Dead then
+			return
+		end
+		if m.Attack then
+			m.Attack:Play(0.1, 1, seg.Speed)
+			m.Attack.TimePosition = seg.Start
+			task.delay(duration, function()
+				if not m.Dead then
+					m.Attack:Stop(0.2)
+				end
+			end)
+		end
+		Remotes.WorldSound:FireAllClients(cfg.AttackSound, m.Root.Position)
+	end)
 
-	task.delay(hitDelay, function()
+	task.delay(lead + hitDelay, function()
 		if m.Dead then
 			return
 		end
@@ -443,7 +461,11 @@ local function meleeAttack(m, now, targetPlayer, targetPos)
 				end
 			end
 			if not targetPlayer then
-				BaseService.Damage(math.round(cfg.BaseDamage * m.DamageScale))
+				if hitGate then
+					GateService.Damage(math.round(cfg.BaseDamage * m.DamageScale))
+				else
+					BaseService.Damage(math.round(cfg.BaseDamage * m.DamageScale))
+				end
 			end
 		elseif targetPlayer then
 			local char, _, root = PlayerService.GetTargetParts(targetPlayer)
@@ -453,6 +475,8 @@ local function meleeAttack(m, now, targetPlayer, targetPos)
 			then
 				PlayerService.Damage(targetPlayer, damage, origin)
 			end
+		elseif hitGate then
+			GateService.Damage(cfg.BaseDamage)
 		else
 			BaseService.Damage(cfg.BaseDamage)
 		end
@@ -474,7 +498,39 @@ local function meleeChase(m, now, targetRoot)
 	end
 end
 
+-- เดินไปหน้าประตูป้อมที่ปิดอยู่ (กระจายซ้าย/ขวาตามเลนของตัวเอง) หยุดห่างบานประตู standOff
+local function moveTowardGate(m, now, standOff, spreadX)
+	if m.Root.Position.Z < Config.Map.LaneEndZ - 6 then
+		MonsterNav.MoveTo(m, Vector3.new(m.LaneX, GROUND_ROOT_Y, Config.Map.LaneEndZ), now)
+		return
+	end
+	local x = math.clamp(m.LaneX / Config.Map.LaneHalfWidth * spreadX, -spreadX, spreadX)
+	local face = GateService.FacePoint(Vector3.new(x, GROUND_ROOT_Y, 0))
+	MonsterNav.MoveTo(m, Vector3.new(x, GROUND_ROOT_Y, face.Z - standOff), now)
+end
+
+-- ประตูปิดกั้นทางเข้าฐาน: ฟันประตูจนกว่าจะพัง
+local function meleeGate(m, now)
+	local pos = m.Root.Position
+	local facePoint = GateService.FacePoint(pos)
+	local reach = m.Cfg.AttackRange or 5
+	if flat(facePoint - pos).Magnitude <= reach + 0.5 then
+		if now >= m.NextAttack then
+			meleeAttack(m, now, nil, facePoint, true)
+		else
+			stop(m)
+			face(m, facePoint)
+		end
+	else
+		moveTowardGate(m, now, math.max(1.5, reach - 1.5), Config.Gate.HalfWidth - 2)
+	end
+end
+
 local function meleeBase(m, now)
+	if GateService.Separates(m.Root.Position, BaseService.GetPosition()) then
+		meleeGate(m, now)
+		return
+	end
 	local dist = distanceToBase(m)
 	local reach = baseReach(m)
 	if dist and dist <= reach then
@@ -514,7 +570,7 @@ local function updateBoss(m, now)
 	local best, bestScore
 	for _, player in Players:GetPlayers() do
 		local char, _, root = PlayerService.GetTargetParts(player)
-		if char and not MonsterNav.IsElevated(root.Position) then
+		if char and not MonsterNav.IsElevated(root.Position) and not GateService.Separates(m.Root.Position, root.Position) then
 			local dealt = m.DamageBy[player] or 0
 			local dist = flat(root.Position - m.Root.Position).Magnitude
 			local score = dealt > 0 and (1e6 + dealt) or (dist <= BOSS_SIGHT_RANGE and -dist or nil)
@@ -609,6 +665,8 @@ local function simulateProjectile(m, origin, velocity, ranged)
 				PlayerService.Damage(player, damage, origin)
 			elseif result.Instance:IsDescendantOf(BaseService.Model) then
 				BaseService.Damage(m.Cfg.BaseDamage)
+			elseif GateService.IsGatePart(result.Instance) then
+				GateService.Damage(m.Cfg.BaseDamage)
 			end
 			return
 		end
@@ -631,6 +689,7 @@ end
 local function stopAiming(m)
 	m.AimUntil = nil
 	m.AimPlayer = nil
+	m.AimPos = nil
 	m.Model:SetAttribute("AimAt", nil)
 end
 
@@ -638,6 +697,7 @@ local function startAiming(m, now, player, targetPos)
 	local ranged = m.Cfg.Ranged
 	m.AimUntil = now + ranged.AimTime
 	m.AimPlayer = player
+	m.AimPos = not player and targetPos or nil -- เป้าคงที่ (ฐาน/ประตู)
 	stop(m)
 	face(m, targetPos, ranged.BodyYaw)
 	-- client จัดท่าเล็งจาก attribute นี้ (ดู MonsterPose)
@@ -767,7 +827,7 @@ local function updateRanged(m, now)
 			end
 			targetPos = root.Position + Vector3.new(0, 0.5, 0)
 		else
-			targetPos = BaseService.GetPosition() + Vector3.new(0, 7, 0)
+			targetPos = m.AimPos or BaseService.GetPosition() + Vector3.new(0, 7, 0)
 		end
 		face(m, targetPos, ranged.BodyYaw)
 		m.Model:SetAttribute("AimAt", targetPos)
@@ -801,6 +861,21 @@ local function updateRanged(m, now)
 	end
 	m.Cover = nil
 
+	-- ประตูปิดกั้นอยู่: ยิงประตูแทนฐาน
+	if GateService.Separates(pos, BaseService.GetPosition()) then
+		local target = GateService.FacePoint(pos, Config.Gate.FloorY + 6)
+		if flat(target - pos).Magnitude <= ranged.BaseRange then
+			if now >= m.NextAttack then
+				startAiming(m, now, nil, target)
+			else
+				stop(m)
+			end
+		else
+			moveTowardGate(m, now, ranged.BaseRange - 6, 20)
+		end
+		return
+	end
+
 	-- เป้าหลัก = ฐาน: เข้ามาในระยะแล้วยืนยิง
 	local dist = distanceToBase(m)
 	if dist and dist <= ranged.BaseRange then
@@ -830,6 +905,11 @@ local function update(m, now)
 end
 
 function MonsterService.Init()
+	-- AttackTelegraph(RemoteEvent -> client): (CFrame ของ root, รัศมี, มุมกวาด, วินาทีถึงจังหวะโดน)
+	local telegraph = Remotes:FindFirstChild("AttackTelegraph") or Instance.new("RemoteEvent")
+	telegraph.Name = "AttackTelegraph"
+	telegraph.Parent = Remotes
+
 	local accumulator = 0
 	RunService.Heartbeat:Connect(function(dt)
 		accumulator += dt

@@ -162,11 +162,11 @@ local function detach(player)
 		parties[party.Id] = nil
 		return
 	end
-	cancelSearch(party, string.format("%s ออกจากทีม — ยกเลิกการหาผู้เล่น", player.DisplayName))
+	cancelSearch(party, string.format("%s left the team — search cancelled", player.DisplayName))
 	if party.Leader == player then
 		party.Leader = party.Members[1]
 		clampStage(party)
-		noticeAll(party, string.format("%s เป็นหัวหน้าทีมคนใหม่", party.Leader.DisplayName))
+		noticeAll(party, string.format("%s is the new team leader", party.Leader.DisplayName))
 	end
 	publish(party)
 end
@@ -211,7 +211,7 @@ local function launch(party, accessCode)
 			publish(party)
 		else
 			setIdle(party)
-			noticeAll(party, "มีแมตช์กำลังเล่นอยู่ที่ป้อม — รอสักครู่")
+			noticeAll(party, "A match is already running at the fort — please wait")
 		end
 		return
 	end
@@ -227,7 +227,7 @@ local function launch(party, accessCode)
 	local ok = MatchmakingService.Teleport(members, accessCode, { Mode = "Match" })
 	if not ok and parties[party.Id] then
 		setIdle(party)
-		noticeAll(party, "ย้ายไปด่านไม่สำเร็จ — ลองกดเล่นอีกครั้ง")
+		noticeAll(party, "Couldn't move to the stage — press Play again")
 	end
 end
 
@@ -264,7 +264,7 @@ local function startSearch(party)
 		OnFailed = function()
 			if party.Ticket == ticket and parties[party.Id] then
 				setIdle(party)
-				noticeAll(party, "หาด่านไม่สำเร็จ — ลองกดเล่นอีกครั้ง")
+				noticeAll(party, "Couldn't find a stage — press Play again")
 			end
 		end,
 	}
@@ -289,7 +289,7 @@ local function launchDirect(party)
 	end
 	if not code then
 		setIdle(party)
-		noticeAll(party, "หาด่านไม่สำเร็จ — ลองกดเล่นอีกครั้ง")
+		noticeAll(party, "Couldn't find a stage — press Play again")
 		return
 	end
 	launch(party, code)
@@ -334,7 +334,7 @@ function actions.Respond(player, party, accept)
 	local from = invite.From
 	local target = parties[invite.PartyId]
 	if accept ~= true then
-		notice(from, string.format("%s ปฏิเสธคำชวน", player.DisplayName))
+		notice(from, string.format("%s declined the invite", player.DisplayName))
 		return true
 	end
 	if invite.ExpiresAt < os.time() then
@@ -350,7 +350,7 @@ function actions.Respond(player, party, accept)
 		return false, "Busy"
 	end
 	join(player, target)
-	noticeAll(target, string.format("%s เข้าทีมแล้ว", player.DisplayName))
+	noticeAll(target, string.format("%s joined the team", player.DisplayName))
 	return true
 end
 
@@ -379,7 +379,7 @@ function actions.Kick(player, party, userId)
 	end
 	detach(target)
 	newParty(target)
-	notice(target, "คุณถูกเชิญออกจากทีม")
+	notice(target, "You were removed from the team")
 	return true
 end
 
@@ -614,7 +614,7 @@ function PartyService.Init()
 		local party = playerParty[player]
 		if party and party.Status == "Teleporting" then
 			setIdle(party)
-			noticeAll(party, "ย้ายไปด่านไม่สำเร็จ — ลองกดเล่นอีกครั้ง")
+			noticeAll(party, "Couldn't move to the stage — press Play again")
 		end
 	end)
 

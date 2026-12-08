@@ -14,12 +14,12 @@ local Hud = {}
 Hud.OnSlotActivated = nil
 
 local SLOT_SIZE = 76
-local SHIELD_HINT = "คลิกขวา: โล่"
+local SHIELD_HINT = "RMB: Shield"
 local touch = false -- จอสัมผัส: ซ่อนคำแนะนำปุ่มคีย์บอร์ด และย้ายสิ่งที่ชนกับปุ่มควบคุม
 
 local ITEM_NAMES = {
-	Sword = "ดาบ",
-	Bow = "ธนู",
+	Sword = "Sword",
+	Bow = "Bow",
 }
 
 -- ฟอนต์นี้ไม่มีอักษรไทยในตัว — Roblox จะ fallback ไปฟอนต์ไทยให้เอง (ตรวจใน playtest แล้วว่าแสดงผลถูก)
@@ -201,7 +201,7 @@ function Hud.Init(options)
 	corner(rollFrame, 12)
 	rollFrame.Visible = not touch -- จอสัมผัสมีปุ่มกลิ้งของตัวเอง (TouchControls)
 	text({ Size = UDim2.fromOffset(22, 20), Position = UDim2.fromOffset(4, 2), Text = "Q", TextSize = 15, TextColor3 = ACCENT, ZIndex = 3 }, rollFrame)
-	rollLabel = text({ Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 28), Text = "กลิ้งหลบ", TextSize = 17, ZIndex = 3 }, rollFrame)
+	rollLabel = text({ Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 28), Text = "Roll", TextSize = 17, ZIndex = 3 }, rollFrame)
 	rollOverlay = make("Frame", { Size = UDim2.fromScale(1, 0), Position = UDim2.fromScale(0, 1), AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = 2 }, rollFrame)
 
 	-- กลางจอ: จุดเล็ง + แถบง้างธนู
@@ -227,7 +227,7 @@ function Hud.Init(options)
 	-- ล้ม: ข้อความกลางจอส่วนล่าง
 	downedFrame = make("Frame", { Size = UDim2.fromOffset(520, 80), Position = UDim2.fromScale(0.5, 0.7), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(60, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, Visible = false }, gui)
 	corner(downedFrame, 10)
-	text({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 6), Text = "คุณล้มแล้ว", TextSize = 32, TextColor3 = Color3.fromRGB(255, 110, 100) }, downedFrame)
+	text({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 6), Text = "You're down", TextSize = 32, TextColor3 = Color3.fromRGB(255, 110, 100) }, downedFrame)
 	downedSub = text({ Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 46), Text = "", TextSize = 19, TextColor3 = Color3.fromRGB(235, 235, 235) }, downedFrame)
 
 	-- ชุบเพื่อน: ข้อความ + แถบความคืบหน้า
@@ -266,7 +266,7 @@ end
 -- ข้อความรางวัลบนป้ายผล: EXP + บอกว่าได้หีบ (หน้าเปิดหีบเด้งขึ้นมาในด่านเลย — RewardUi)
 function Hud.FormatReward(r)
 	local expText = r.ExpDelta >= 0 and string.format("EXP +%d", r.ExpDelta) or string.format("EXP %d", r.ExpDelta)
-	return string.format("%s   —   ได้%s!", expText, r.Won and "หีบรางวัล" or "หีบปลอบใจ")
+	return string.format("%s   —   Got a %s!", expText, r.Won and "Reward Chest" or "Consolation Chest")
 end
 
 local function secondsLeft()
@@ -279,7 +279,7 @@ function Hud.Refresh()
 	local wave = workspace:GetAttribute("Wave") or 1
 	local waveCount = workspace:GetAttribute("WaveCount") or 5
 	local stage = workspace:GetAttribute("Stage") or 1
-	waveLabel.Text = string.format("ด่าน %d — คลื่นที่ %d / %d", stage, wave, waveCount)
+	waveLabel.Text = string.format("Stage %d — Wave %d / %d", stage, wave, waveCount)
 
 	local inMatch = player:GetAttribute("InMatch") == true
 	matchTop.Visible = inMatch
@@ -290,30 +290,30 @@ function Hud.Refresh()
 		lastReward = (phase == "Victory" or phase == "Defeat") and lastReward or nil
 	elseif phase == "Waiting" then
 		local left = secondsLeft()
-		statusLabel.Text = left > 0 and string.format("รอเพื่อนร่วมทีมเข้าด่าน... (%d วิ)", left) or "รอเพื่อนร่วมทีมเข้าด่าน..."
+		statusLabel.Text = left > 0 and string.format("Waiting for teammates... (%ds)", left) or "Waiting for teammates..."
 	elseif phase == "Countdown" then
-		statusLabel.Text = string.format("มอนสเตอร์จะบุกใน %d วิ", secondsLeft())
+		statusLabel.Text = string.format("Monsters attack in %ds", secondsLeft())
 	elseif phase == "Wave" then
-		statusLabel.Text = string.format("มอนสเตอร์เหลือ %d ตัว", workspace:GetAttribute("MonstersLeft") or 0)
+		statusLabel.Text = string.format("Monsters left: %d", workspace:GetAttribute("MonstersLeft") or 0)
 	elseif phase == "Break" then
-		statusLabel.Text = string.format("พัก — คลื่นถัดไปใน %d วิ", secondsLeft())
+		statusLabel.Text = string.format("Break — next wave in %ds", secondsLeft())
 	elseif phase == "Victory" or phase == "Defeat" then
 		showBanner = true
 		statusLabel.Text = ""
 		local matchTime = workspace:GetAttribute("MatchTime") or 0
 		local footer
 		if phase == "Victory" then
-			bannerTitle.Text = "ชนะ!"
+			bannerTitle.Text = "Victory!"
 			bannerTitle.TextColor3 = ACCENT
-			bannerSub.Text = string.format("ป้องกันคริสตัลสำเร็จ — ด่าน %d", stage)
+			bannerSub.Text = string.format("Crystal defended — Stage %d", stage)
 		else
-			bannerTitle.Text = "แพ้..."
+			bannerTitle.Text = "Defeat..."
 			bannerTitle.TextColor3 = Color3.fromRGB(235, 70, 60)
 			local reason = workspace:GetAttribute("DefeatReason")
-			bannerSub.Text = reason == "Team" and "ทั้งทีมล้มพร้อมกัน" or "คริสตัลถูกทำลาย"
+			bannerSub.Text = reason == "Team" and "The whole team went down" or "The crystal was destroyed"
 		end
-		footer = string.format("กลับ Lobby ใน %d วิ", secondsLeft())
-		local lines = { string.format("เวลา %d:%02d", matchTime // 60, matchTime % 60) }
+		footer = string.format("Back to Lobby in %ds", secondsLeft())
+		local lines = { string.format("Time %d:%02d", matchTime // 60, matchTime % 60) }
 		if lastReward then
 			table.insert(lines, Hud.FormatReward(lastReward))
 		end
@@ -321,13 +321,13 @@ function Hud.Refresh()
 			if other:GetAttribute("InMatch") ~= true then
 				continue
 			end
-			table.insert(lines, string.format("%s   สังหาร %d   ดาเมจ %d   ล้ม %d ครั้ง", other.DisplayName,
+			table.insert(lines, string.format("%s   Kills %d   Damage %d   Downed %d", other.DisplayName,
 				other:GetAttribute("StatKills") or 0, other:GetAttribute("StatDamage") or 0, other:GetAttribute("StatDowns") or 0))
 		end
 		table.insert(lines, footer)
 		bannerStats.Text = table.concat(lines, "\n")
 	else
-		statusLabel.Text = "รอผู้เล่น..."
+		statusLabel.Text = "Waiting for players..."
 	end
 	banner.Visible = showBanner
 
@@ -335,7 +335,7 @@ function Hud.Refresh()
 	local baseHP = base and base:GetAttribute("HP") or 0
 	local baseMax = base and base:GetAttribute("MaxHP") or Config.Base.MaxHP
 	baseFill.Size = UDim2.fromScale(math.clamp(baseHP / baseMax, 0, 1), 1)
-	baseLabel.Text = string.format("คริสตัล %d / %d", baseHP, baseMax)
+	baseLabel.Text = string.format("Crystal %d / %d", baseHP, baseMax)
 
 	local bossHP = workspace:GetAttribute("BossHP")
 	local bossMax = workspace:GetAttribute("BossMaxHP")
@@ -376,9 +376,9 @@ function Hud.Refresh()
 	if isDowned then
 		local endsAt = player:GetAttribute("ReviveEndsAt")
 		if endsAt then
-			downedSub.Text = string.format("เพื่อนกำลังชุบ... %.1f วิ", math.max(0, endsAt - now))
+			downedSub.Text = string.format("Being revived... %.1fs", math.max(0, endsAt - now))
 		else
-			downedSub.Text = "คลานได้ช้า ๆ — รอเพื่อนมาชุบ หรือรอจนจบคลื่นนี้"
+			downedSub.Text = "You can crawl slowly — wait for a teammate to revive you or for the wave to end"
 		end
 	end
 
@@ -400,7 +400,7 @@ function Hud.Refresh()
 	promptFrame.Visible = reviveCandidate ~= nil
 	if reviveCandidate then
 		local endsAt = reviveCandidate:GetAttribute("ReviveEndsAt")
-		promptLabel.Text = string.format(touch and "กดปุ่ม ชุบ ค้างไว้เพื่อชุบ %s" or "กดค้าง E เพื่อชุบ %s", reviveCandidate.DisplayName)
+		promptLabel.Text = string.format(touch and "Hold Revive to revive %s" or "Hold E to revive %s", reviveCandidate.DisplayName)
 		local progress = endsAt and math.clamp(1 - (endsAt - now) / Config.Downed.ReviveTime, 0, 1) or 0
 		promptFill.Size = UDim2.fromScale(progress, 1)
 	end
@@ -411,7 +411,7 @@ function Hud.Refresh()
 		rollLabel.Text = string.format("%.1f", remaining)
 	else
 		rollOverlay.Size = UDim2.fromScale(1, 0)
-		rollLabel.Text = "กลิ้งหลบ"
+		rollLabel.Text = "Roll"
 	end
 end
 
@@ -464,7 +464,7 @@ function Hud.SetBlocking(on)
 	if not slot or player:GetAttribute("HasShield") ~= true then
 		return -- ไม่ได้ใส่โล่ใน loadout: ไม่แสดงคำแนะนำโล่
 	end
-	slot.Ammo.Text = on and "ยกโล่อยู่" or (touch and "" or SHIELD_HINT)
+	slot.Ammo.Text = on and "Blocking" or (touch and "" or SHIELD_HINT)
 	slot.Ammo.TextColor3 = on and ACCENT or Color3.fromRGB(210, 210, 210)
 end
 

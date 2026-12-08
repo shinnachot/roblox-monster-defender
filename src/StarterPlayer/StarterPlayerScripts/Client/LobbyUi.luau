@@ -109,7 +109,7 @@ local function openLoadout()
 	if LobbyUi.OnOpenLoadout then
 		LobbyUi.OnOpenLoadout()
 	else
-		setStatus("หน้า Loadout กำลังจะมาเร็ว ๆ นี้", 3)
+		setStatus("Loadout screen coming soon", 3)
 	end
 end
 
@@ -138,7 +138,7 @@ function LobbyUi.Refresh()
 		expLabel.Text = string.format("EXP %d / %d  → %s", exp, nextRank.MinExp, nextRank.Name)
 	else
 		expFill.Size = UDim2.fromScale(1, 1)
-		expLabel.Text = string.format("EXP %d  (rank สูงสุด)", exp)
+		expLabel.Text = string.format("EXP %d  (max rank)", exp)
 	end
 
 	-- ด่าน + ปุ่มเล่นตามสถานะทีม
@@ -157,12 +157,12 @@ function LobbyUi.Refresh()
 	local status = state.Status
 	local idle = status == "Idle"
 	local stage = state.Stage
-	stageLabel.Text = string.format("ด่าน %d", stage)
+	stageLabel.Text = string.format("Stage %d", stage)
 	stageLabel.TextColor3 = Color3.new(1, 1, 1)
 	if leader then
-		stageHint.Text = stage < unlockedStage() and "5 คลื่น — คลื่นสุดท้ายมี Boss" or "ด่านสูงสุดที่ปลดล็อค — ชนะเพื่อปลดด่านถัดไป"
+		stageHint.Text = stage < unlockedStage() and "5 waves — the last wave has a Boss" or "Highest unlocked stage — win to unlock the next"
 	else
-		stageHint.Text = stage > unlockedStage() and "หัวหน้าเลือก — ชนะแล้วคุณปลดล็อคด่านนี้ด้วย" or "หัวหน้าทีมเป็นคนเลือกด่าน"
+		stageHint.Text = stage > unlockedStage() and "Leader's pick — win to unlock this stage too" or "The team leader picks the stage"
 	end
 	leftButton.Visible = leader and idle and stage > 1
 	rightButton.Visible = leader and idle and stage < math.min(unlockedStage(), #Config.Waves.Stages)
@@ -171,24 +171,24 @@ function LobbyUi.Refresh()
 	local label, action, info
 	if idle then
 		if leader then
-			label = touch and "เล่น" or "เล่น (K)"
+			label = touch and "Play" or "Play (K)"
 			action = not fortBusy and "Play" or nil
-			info = fortBusy and "มีผู้เล่นอื่นกำลังสู้อยู่ที่ป้อม — รอจบแมตช์"
-				or (#state.Members < state.MaxSize and "ทีมไม่ครบ 3 คน: จะหาผู้เล่นเพิ่ม 30 วิ" or "")
+			info = fortBusy and "Other players are fighting at the fort — wait for the match to end"
+				or (#state.Members < state.MaxSize and "Team under 3: will search for players for 30s" or "")
 		else
-			label = "รอหัวหน้าทีม"
-			info = "หัวหน้าทีมจะเป็นคนกดเล่น"
+			label = "Waiting for leader"
+			info = "The team leader starts the game"
 		end
 	elseif status == "Searching" then
-		label = leader and (touch and "เริ่มเลย" or "เริ่มเลย (K)") or "กำลังหาผู้เล่น..."
+		label = leader and (touch and "Start now" or "Start now (K)") or "Searching for players..."
 		action = leader and "StartNow" or nil
-		info = string.format("กำลังหาผู้เล่น %d / %d — เริ่มใน %d วิ", state.Found or #state.Members, state.MaxSize, secondsUntil(state.Deadline))
+		info = string.format("Searching %d / %d — starting in %ds", state.Found or #state.Members, state.MaxSize, secondsUntil(state.Deadline))
 	elseif status == "Found" then
-		label = "พบทีมแล้ว"
-		info = "รวมกับผู้เล่นอื่นแล้ว — รอเริ่มด่าน..."
+		label = "Team found"
+		info = "Matched with other players — starting soon..."
 	else
-		label = "กำลังเข้าด่าน..."
-		info = "กำลังย้ายไปด่าน..."
+		label = "Joining stage..."
+		info = "Moving to the stage..."
 	end
 	if os.clock() > statusUntil then
 		statusLabel.Text = info or ""
@@ -259,13 +259,13 @@ function LobbyUi.Init(options)
 	local panel = make("Frame", { Size = UDim2.fromOffset(210, 182), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = PANEL_COLOR, BackgroundTransparency = 0.2, BorderSizePixel = 0, LayoutOrder = 2 }, rightColumn or gui)
 	stagePanel = panel
 	corner(panel, 10)
-	text({ Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 6), Text = "เลือกด่าน", TextSize = 13, TextColor3 = Color3.fromRGB(190, 190, 190) }, panel)
+	text({ Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 6), Text = "Choose stage", TextSize = 13, TextColor3 = Color3.fromRGB(190, 190, 190) }, panel)
 	leftButton = button({ Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(10, 26), Text = "◀", TextSize = 15, BackgroundColor3 = Color3.fromRGB(55, 58, 66) }, panel)
 	rightButton = button({ Size = UDim2.fromOffset(30, 30), Position = UDim2.new(1, -40, 0, 26), Text = "▶", TextSize = 15, BackgroundColor3 = Color3.fromRGB(55, 58, 66) }, panel)
 	stageLabel = text({ Size = UDim2.new(1, -90, 0, 30), Position = UDim2.fromOffset(45, 26), Text = "", TextSize = 22 }, panel)
 	stageHint = text({ Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 58), Text = "", TextSize = 12, TextWrapped = true, TextColor3 = Color3.fromRGB(195, 195, 195) }, panel)
-	playButton = button({ Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 88), Text = touch and "เล่น" or "เล่น (K)", TextSize = 19, BackgroundColor3 = Color3.fromRGB(70, 160, 80) }, panel)
-	cancelButton = button({ Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 124), Text = touch and "ยกเลิก" or "ยกเลิก (X)", TextSize = 13, BackgroundColor3 = Color3.fromRGB(150, 60, 55), Visible = false }, panel)
+	playButton = button({ Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 88), Text = touch and "Play" or "Play (K)", TextSize = 19, BackgroundColor3 = Color3.fromRGB(70, 160, 80) }, panel)
+	cancelButton = button({ Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 124), Text = touch and "Cancel" or "Cancel (X)", TextSize = 13, BackgroundColor3 = Color3.fromRGB(150, 60, 55), Visible = false }, panel)
 	statusLabel = text({ Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 122), Text = "", TextSize = 12, TextWrapped = true, TextColor3 = Color3.fromRGB(255, 200, 120) }, panel)
 	if touch then
 		touchScale(rankPanel)

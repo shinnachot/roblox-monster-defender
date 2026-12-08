@@ -26,18 +26,18 @@ local GREEN = Color3.fromRGB(70, 160, 80)
 local GREY = Color3.fromRGB(55, 58, 66)
 local RED = Color3.fromRGB(170, 60, 55)
 local ERROR_TEXT = {
-	NotLeader = "เฉพาะหัวหน้าทีม",
-	Busy = "ทำตอนนี้ไม่ได้",
-	Full = "ทีมเต็มแล้ว (3 คน)",
-	NoTarget = "ไม่พบผู้เล่น",
-	TargetBusy = "ผู้เล่นนี้อยู่ในทีมอื่นหรือกำลังเล่นอยู่",
-	NoInvite = "คำชวนหมดอายุแล้ว",
-	Expired = "คำชวนหมดอายุแล้ว",
-	Gone = "ทีมนั้นไม่ว่างแล้ว",
-	Locked = "ด่านนี้ยังไม่ปลดล็อค",
-	NotLoaded = "กำลังโหลดข้อมูลผู้เล่น...",
-	NoCharacter = "รอทุกคนในทีมเกิดก่อน",
-	FortBusy = "มีแมตช์กำลังเล่นอยู่ที่ป้อม — รอสักครู่",
+	NotLeader = "Team leader only",
+	Busy = "Can't do that right now",
+	Full = "Team is full (3 players)",
+	NoTarget = "Player not found",
+	TargetBusy = "That player is in another team or in a match",
+	NoInvite = "The invite has expired",
+	Expired = "The invite has expired",
+	Gone = "That team is no longer available",
+	Locked = "This stage is locked",
+	NotLoaded = "Loading player data...",
+	NoCharacter = "Wait for everyone on the team to spawn",
+	FortBusy = "A match is already running at the fort — please wait",
 }
 
 local player = Players.LocalPlayer
@@ -121,7 +121,7 @@ function PartyUi.Action(name, arg)
 	local ok, reason = Remotes:WaitForChild("PartyAction"):InvokeServer(name, arg)
 	busy = false
 	if not ok and reason then
-		PartyUi.Notice(ERROR_TEXT[reason] or "ทำไม่ได้", 3)
+		PartyUi.Notice(ERROR_TEXT[reason] or "Can't do that", 3)
 	end
 	return ok, reason
 end
@@ -159,14 +159,14 @@ local function rebuildMenu()
 	local leader = PartyUi.IsLeader()
 	local idle = state.Status == "Idle"
 	local full = #state.Members >= state.MaxSize
-	menuTitle.Text = string.format("ทีม %d / %d", #state.Members, state.MaxSize)
+	menuTitle.Text = string.format("Team %d / %d", #state.Members, state.MaxSize)
 
 	clearRows(memberList)
 	for index, member in state.Members do
 		local row = memberRow(memberList, member, index)
 		if leader and member.UserId ~= player.UserId then
 			row:FindFirstChildOfClass("TextLabel").Size = UDim2.new(1, -150, 1, 0)
-			local kick = button({ Size = UDim2.fromOffset(54, 26), Position = UDim2.new(1, -146, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Text = "เตะ", TextSize = 14, BackgroundColor3 = RED }, row)
+			local kick = button({ Size = UDim2.fromOffset(54, 26), Position = UDim2.new(1, -146, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Text = "Kick", TextSize = 14, BackgroundColor3 = RED }, row)
 			local userId = member.UserId
 			kick.Activated:Connect(function()
 				PartyUi.Action("Kick", userId)
@@ -188,22 +188,22 @@ local function rebuildMenu()
 		text({ Size = UDim2.fromOffset(70, 36), Position = UDim2.new(1, -160, 0, 0), Text = rank.Name, TextSize = 13, TextColor3 = rank.Color }, row)
 		local available = (other:GetAttribute("PartySize") or 1) <= 1 and other:GetAttribute("InMatch") ~= true
 		local canInvite = leader and idle and not full and available
-		local invite = button({ Size = UDim2.fromOffset(80, 26), Position = UDim2.new(1, -86, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Text = available and "ชวน" or "มีทีมแล้ว", TextSize = 14, BackgroundColor3 = canInvite and GREEN or GREY }, row)
+		local invite = button({ Size = UDim2.fromOffset(80, 26), Position = UDim2.new(1, -86, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Text = available and "Invite" or "In a team", TextSize = 14, BackgroundColor3 = canInvite and GREEN or GREY }, row)
 		invite.Active = canInvite
 		invite.AutoButtonColor = canInvite
 		local userId = other.UserId
 		local name = other.DisplayName
 		invite.Activated:Connect(function()
 			if invite.Active and PartyUi.Action("Invite", userId) then
-				PartyUi.Notice(string.format("ส่งคำชวนให้ %s แล้ว", name), 3)
-				invite.Text = "ส่งแล้ว"
+				PartyUi.Notice(string.format("Invite sent to %s", name), 3)
+				invite.Text = "Sent"
 				invite.Active = false
 				invite.BackgroundColor3 = GREY
 			end
 		end)
 	end
 	if count == 0 then
-		text({ Size = UDim2.new(1, 0, 0, 40), Text = "ยังไม่มีผู้เล่นคนอื่นใน Lobby นี้", TextSize = 15, TextColor3 = Color3.fromRGB(190, 190, 190), LayoutOrder = 1 }, lobbyList)
+		text({ Size = UDim2.new(1, 0, 0, 40), Text = "No other players in this Lobby yet", TextSize = 15, TextColor3 = Color3.fromRGB(190, 190, 190), LayoutOrder = 1 }, lobbyList)
 	end
 
 	friendButton.Visible = leader and idle and not full
@@ -243,7 +243,7 @@ local function inviteFriends()
 	if ok and canSend then
 		pcall(SocialService.PromptGameInvite, SocialService, player)
 	else
-		PartyUi.Notice("ส่งคำชวนเพื่อน Roblox ไม่ได้ในตอนนี้", 3)
+		PartyUi.Notice("Can't invite Roblox friends right now", 3)
 	end
 end
 
@@ -269,7 +269,7 @@ function PartyUi.Refresh()
 
 	-- แผงทีมด้านซ้าย
 	teamPanel.Visible = true
-	teamTitle.Text = string.format("ทีม %d / %d", #state.Members, state.MaxSize)
+	teamTitle.Text = string.format("Team %d / %d", #state.Members, state.MaxSize)
 	clearRows(teamRows)
 	for index, member in state.Members do
 		memberRow(teamRows, member, index)
@@ -283,7 +283,7 @@ function PartyUi.Refresh()
 	invitePanel.Visible = invite ~= nil
 	if invite then
 		local left = math.max(0, invite.ExpiresAt - os.time())
-		inviteLabel.Text = string.format("%s ชวนคุณเข้าทีม (%d)", invite.FromName, left)
+		inviteLabel.Text = string.format("%s invited you to their team (%d)", invite.FromName, left)
 	end
 
 	rebuildMenu()
@@ -312,10 +312,10 @@ function PartyUi.Init(options)
 	-- ซ้ายกลาง: สมาชิกทีม + ปุ่มเปิดหน้าทีม (จอสัมผัส: ใต้แถบ HP ซึ่งจบที่ y = 100 — เดิม 27% ของจอทับแถบ HP บนมือถือจอเตี้ย)
 	teamPanel = make("Frame", { Size = UDim2.fromOffset(240, 122), Position = touch and UDim2.new(0, 12, 0, 108) or UDim2.new(0, 24, 0.5, 0), AnchorPoint = Vector2.new(0, touch and 0 or 0.5), BackgroundColor3 = PANEL_COLOR, BackgroundTransparency = 0.2, BorderSizePixel = 0, Visible = false }, gui)
 	corner(teamPanel, 12)
-	teamTitle = text({ Size = UDim2.new(1, 0, 0, 28), Position = UDim2.fromOffset(0, 6), Text = "ทีม", TextSize = 18, TextColor3 = Color3.fromRGB(210, 210, 210) }, teamPanel)
+	teamTitle = text({ Size = UDim2.new(1, 0, 0, 28), Position = UDim2.fromOffset(0, 6), Text = "Team", TextSize = 18, TextColor3 = Color3.fromRGB(210, 210, 210) }, teamPanel)
 	teamRows = make("Frame", { Size = UDim2.new(1, -20, 1, -82), Position = UDim2.fromOffset(10, 36), BackgroundTransparency = 1 }, teamPanel)
 	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, teamRows)
-	teamButton = button({ Size = UDim2.new(1, -20, 0, 32), Text = touch and "ชวนเพื่อน / ทีม" or "ชวนเพื่อน / ทีม (P)", TextSize = 16, BackgroundColor3 = Color3.fromRGB(60, 110, 170) }, teamPanel)
+	teamButton = button({ Size = UDim2.new(1, -20, 0, 32), Text = touch and "Invite / Team" or "Invite / Team (P)", TextSize = 16, BackgroundColor3 = Color3.fromRGB(60, 110, 170) }, teamPanel)
 	teamButton.Activated:Connect(PartyUi.Toggle)
 	if touch then
 		touchScale(teamPanel)
@@ -326,23 +326,23 @@ function PartyUi.Init(options)
 	make("UISizeConstraint", { MaxSize = Vector2.new(640, 400) }, menu)
 	menu.Size = UDim2.new(0.94, 0, 0.8, 0)
 	corner(menu, 14)
-	menuTitle = text({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 8), Text = "ทีม", TextSize = 26 }, menu)
+	menuTitle = text({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 8), Text = "Team", TextSize = 26 }, menu)
 	local close = button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -50, 0, 8), Text = "X", TextSize = 22, BackgroundColor3 = GREY }, menu)
 	close.Activated:Connect(PartyUi.Close)
 
 	local left = make("Frame", { Size = UDim2.new(0.5, -21, 1, -110), Position = UDim2.fromOffset(14, 56), BackgroundTransparency = 1 }, menu)
-	text({ Size = UDim2.new(1, 0, 0, 24), Text = "ผู้เล่นใน Lobby", TextSize = 16, TextColor3 = Color3.fromRGB(200, 200, 200), TextXAlignment = Enum.TextXAlignment.Left }, left)
+	text({ Size = UDim2.new(1, 0, 0, 24), Text = "Players in Lobby", TextSize = 16, TextColor3 = Color3.fromRGB(200, 200, 200), TextXAlignment = Enum.TextXAlignment.Left }, left)
 	lobbyList = make("ScrollingFrame", { Size = UDim2.new(1, 0, 1, -28), Position = UDim2.fromOffset(0, 28), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, left)
 	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, lobbyList)
 
 	local right = make("Frame", { Size = UDim2.new(0.5, -21, 1, -110), Position = UDim2.new(0.5, 7, 0, 56), BackgroundTransparency = 1 }, menu)
-	text({ Size = UDim2.new(1, 0, 0, 24), Text = "สมาชิกทีม", TextSize = 16, TextColor3 = Color3.fromRGB(200, 200, 200), TextXAlignment = Enum.TextXAlignment.Left }, right)
+	text({ Size = UDim2.new(1, 0, 0, 24), Text = "Team members", TextSize = 16, TextColor3 = Color3.fromRGB(200, 200, 200), TextXAlignment = Enum.TextXAlignment.Left }, right)
 	memberList = make("Frame", { Size = UDim2.new(1, 0, 1, -28), Position = UDim2.fromOffset(0, 28), BackgroundTransparency = 1 }, right)
 	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, memberList)
 
-	friendButton = button({ Size = UDim2.new(0.5, -21, 0, 40), Position = UDim2.new(0, 14, 1, -50), Text = "ชวนเพื่อน Roblox", TextSize = 17, BackgroundColor3 = Color3.fromRGB(60, 110, 170) }, menu)
+	friendButton = button({ Size = UDim2.new(0.5, -21, 0, 40), Position = UDim2.new(0, 14, 1, -50), Text = "Invite Roblox friends", TextSize = 17, BackgroundColor3 = Color3.fromRGB(60, 110, 170) }, menu)
 	friendButton.Activated:Connect(inviteFriends)
-	leaveButton = button({ Size = UDim2.new(0.5, -21, 0, 40), Position = UDim2.new(0.5, 7, 1, -50), Text = "ออกจากทีม", TextSize = 17, BackgroundColor3 = RED }, menu)
+	leaveButton = button({ Size = UDim2.new(0.5, -21, 0, 40), Position = UDim2.new(0.5, 7, 1, -50), Text = "Leave team", TextSize = 17, BackgroundColor3 = RED }, menu)
 	leaveButton.Activated:Connect(function()
 		PartyUi.Action("Leave")
 	end)
@@ -351,8 +351,8 @@ function PartyUi.Init(options)
 	invitePanel = make("Frame", { Size = UDim2.fromOffset(380, 96), Position = UDim2.new(0.5, 0, 0, 130), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(30, 50, 80), BackgroundTransparency = 0.1, BorderSizePixel = 0, Visible = false, ZIndex = 6 }, gui)
 	corner(invitePanel, 12)
 	inviteLabel = text({ Size = UDim2.new(1, -20, 0, 36), Position = UDim2.fromOffset(10, 6), Text = "", TextSize = 18, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 }, invitePanel)
-	local accept = button({ Size = UDim2.new(0.5, -18, 0, 40), Position = UDim2.new(0, 12, 0, 46), Text = touch and "รับ" or "รับ (Y)", TextSize = 18, BackgroundColor3 = GREEN, ZIndex = 6 }, invitePanel)
-	local decline = button({ Size = UDim2.new(0.5, -18, 0, 40), Position = UDim2.new(0.5, 6, 0, 46), Text = touch and "ปฏิเสธ" or "ปฏิเสธ (N)", TextSize = 18, BackgroundColor3 = GREY, ZIndex = 6 }, invitePanel)
+	local accept = button({ Size = UDim2.new(0.5, -18, 0, 40), Position = UDim2.new(0, 12, 0, 46), Text = touch and "Accept" or "Accept (Y)", TextSize = 18, BackgroundColor3 = GREEN, ZIndex = 6 }, invitePanel)
+	local decline = button({ Size = UDim2.new(0.5, -18, 0, 40), Position = UDim2.new(0.5, 6, 0, 46), Text = touch and "Decline" or "Decline (N)", TextSize = 18, BackgroundColor3 = GREY, ZIndex = 6 }, invitePanel)
 	accept.Activated:Connect(function()
 		PartyUi.Action("Respond", true)
 	end)
@@ -430,7 +430,7 @@ function PartyUi.Init(options)
 			end
 			if state and state.Invite then
 				local left = math.max(0, state.Invite.ExpiresAt - os.time())
-				inviteLabel.Text = string.format("%s ชวนคุณเข้าทีม (%d)", state.Invite.FromName, left)
+				inviteLabel.Text = string.format("%s invited you to their team (%d)", state.Invite.FromName, left)
 			end
 		end
 	end)

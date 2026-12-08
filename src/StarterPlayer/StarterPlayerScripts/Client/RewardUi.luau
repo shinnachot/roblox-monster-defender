@@ -123,9 +123,9 @@ local function partCard(id, count, owned, level, order)
 	local cost = Progression.UpgradeCost(id, level)
 	local progress
 	if not cost then
-		progress = text({ Text = "เลเวลเต็ม", TextColor3 = Color3.fromRGB(180, 180, 190) }, card)
+		progress = text({ Text = "Max level", TextColor3 = Color3.fromRGB(180, 180, 190) }, card)
 	elseif owned >= cost then
-		progress = text({ Text = "อัพเกรดได้!", TextColor3 = GREEN }, card)
+		progress = text({ Text = "Upgrade ready!", TextColor3 = GREEN }, card)
 		stroke.Color = GREEN
 	else
 		progress = text({ Text = string.format("%d / %d", owned, cost), TextColor3 = Color3.fromRGB(200, 200, 210) }, card)
@@ -149,7 +149,7 @@ local function showExp(exp)
 		expLabel.Text = string.format("EXP %d / %d", math.floor(exp), nextRank.MinExp)
 	else
 		expFill.Size = UDim2.fromScale(1, 1)
-		expLabel.Text = string.format("EXP %d  (rank สูงสุด)", math.floor(exp))
+		expLabel.Text = string.format("EXP %d  (max rank)", math.floor(exp))
 	end
 end
 
@@ -209,9 +209,9 @@ local function showRankUp(rankId, newItems, token)
 	local names = {}
 	for _, id in newItems do
 		local item = Config.Items[id]
-		table.insert(names, item.Available == false and (item.Name .. " (เร็ว ๆ นี้)") or item.Name)
+		table.insert(names, item.Available == false and (item.Name .. " (coming soon)") or item.Name)
 	end
-	rankUpItems.Text = #names > 0 and ("ปลดล็อคใหม่: " .. table.concat(names, ", ")) or ""
+	rankUpItems.Text = #names > 0 and ("New unlocks: " .. table.concat(names, ", ")) or ""
 	rankUp.Visible = true
 	rankUpScale.Scale = 0.3
 	rankUpGlow.BackgroundTransparency = 0.2
@@ -308,14 +308,14 @@ local function openChest()
 		task.wait(0.3)
 	end
 	if #ids == 0 then
-		text({ Size = UDim2.fromOffset(300, 40), Text = "หีบว่างเปล่า...", TextSize = 20 }, partsRow)
+		text({ Size = UDim2.fromOffset(300, 40), Text = "The chest is empty...", TextSize = 20 }, partsRow)
 	end
 	task.wait(0.3)
 
 	-- EXP: วิ่งทีละ rank ถ้าเลื่อนแรงก์
 	expPanel.Visible = true
 	if r.ExpDelta == 0 and not r.Won then
-		expDelta.Text = "+0 EXP (ไม่ตกแรงก์)"
+		expDelta.Text = "+0 EXP (rank kept)"
 		expDelta.TextColor3 = Color3.fromRGB(180, 180, 190)
 	else
 		expDelta.Text = r.ExpDelta >= 0 and string.format("+%d EXP", r.ExpDelta) or string.format("%d EXP", r.ExpDelta)
@@ -350,7 +350,7 @@ local function openChest()
 		return
 	end
 	if r.UnlockedStage > (r.UnlockedBefore or r.UnlockedStage) then
-		stageLabel.Text = string.format("ปลดล็อคด่าน %d แล้ว!", r.UnlockedStage)
+		stageLabel.Text = string.format("Stage %d unlocked!", r.UnlockedStage)
 		Sfx.Play("Pickup", nil, 1.4)
 	end
 	state = "Done"
@@ -408,7 +408,7 @@ local function build()
 	expLabel = text({ Size = UDim2.fromScale(1, 1), Text = "", TextSize = 15, ZIndex = 2 }, expBack)
 	stageLabel = text({ Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 54), Text = "", TextSize = 16, TextColor3 = GREEN }, expPanel)
 
-	okButton = make("TextButton", { Size = UDim2.fromOffset(200, 44), Position = UDim2.new(0.5, 0, 1, -14), AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = Color3.fromRGB(70, 160, 80), BorderSizePixel = 0, FontFace = FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "ตกลง", Visible = false }, panel)
+	okButton = make("TextButton", { Size = UDim2.fromOffset(200, 44), Position = UDim2.new(0.5, 0, 1, -14), AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = Color3.fromRGB(70, 160, 80), BorderSizePixel = 0, FontFace = FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "OK", Visible = false }, panel)
 	corner(okButton, 8)
 	okButton.Activated:Connect(RewardUi.Close)
 
@@ -420,7 +420,7 @@ local function build()
 	local plate = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(14, 14, 20), BackgroundTransparency = 0.1, BorderSizePixel = 0, ZIndex = 21 }, rankUp)
 	corner(plate, 18)
 	make("UIStroke", { Thickness = 3, Color = ACCENT }, plate)
-	text({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 22), Text = "เลื่อนแรงก์!", TextSize = 30, TextColor3 = Color3.fromRGB(240, 240, 240), ZIndex = 22 }, plate)
+	text({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 22), Text = "Rank up!", TextSize = 30, TextColor3 = Color3.fromRGB(240, 240, 240), ZIndex = 22 }, plate)
 	rankUpName = text({ Size = UDim2.new(1, 0, 0, 90), Position = UDim2.fromOffset(0, 66), Text = "", TextSize = 80, ZIndex = 22 }, plate)
 	make("UIStroke", { Thickness = 2, Color = Color3.new(0, 0, 0), Transparency = 0.3 }, rankUpName)
 	rankUpItems = text({ Size = UDim2.new(1, -40, 0, 70), Position = UDim2.fromOffset(20, 168), Text = "", TextSize = 18, TextWrapped = true, TextColor3 = Color3.fromRGB(230, 230, 230), ZIndex = 22 }, plate)
@@ -471,9 +471,9 @@ function RewardUi.Open()
 		end
 	end
 	resetChest()
-	titleLabel.Text = r.Won and string.format("หีบรางวัล — ชนะด่าน %d", r.Stage) or string.format("หีบปลอบใจ — ด่าน %d", r.Stage)
+	titleLabel.Text = r.Won and string.format("Reward Chest — Stage %d cleared", r.Stage) or string.format("Consolation Chest — Stage %d", r.Stage)
 	titleLabel.TextColor3 = r.Won and ACCENT or Color3.fromRGB(200, 200, 210)
-	hintLabel.Text = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled and "แตะหีบเพื่อเปิด" or "คลิกหีบหรือกด E เพื่อเปิด"
+	hintLabel.Text = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled and "Tap the chest to open" or "Click the chest or press E to open"
 	rays.Visible = false
 	expPanel.Visible = false
 	stageLabel.Text = ""

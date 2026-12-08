@@ -13,13 +13,13 @@ local PRESSED_TRANSPARENCY = 0.2
 
 -- ตำแหน่ง = ระยะจุดกึ่งกลางปุ่มจากมุมล่างขวาของจอ (ก่อนคูณ UIScale)
 local LAYOUT = {
-	Jump = { Size = 72, X = -62, Y = -62, Text = "กระโดด", TextSize = 15 },
-	Attack = { Size = 84, X = -70, Y = -160, Text = "ฟัน", TextSize = 22 },
-	Roll = { Size = 58, X = -150, Y = -52, Text = "กลิ้ง", TextSize = 15 },
-	Block = { Size = 58, X = -158, Y = -130, Text = "โล่", TextSize = 15 },
-	Revive = { Size = 54, X = -226, Y = -46, Text = "ชุบ", TextSize = 14 },
+	Jump = { Size = 72, X = -62, Y = -62, Text = "Jump", TextSize = 15 },
+	Attack = { Size = 84, X = -70, Y = -160, Text = "Slash", TextSize = 22 },
+	Roll = { Size = 58, X = -150, Y = -52, Text = "Roll", TextSize = 15 },
+	Block = { Size = 58, X = -158, Y = -130, Text = "Shield", TextSize = 15 },
+	Revive = { Size = 54, X = -226, Y = -46, Text = "Revive", TextSize = 14 },
 }
-local ATTACK_TEXT = { Sword = "ฟัน", Bow = "ยิง" }
+local ATTACK_TEXT = { Sword = "Slash", Bow = "Shoot" }
 
 local player = Players.LocalPlayer
 local callbacks = {}
@@ -216,7 +216,7 @@ function TouchControls.SetEquipped(weaponName, hasShield)
 	if not enabled then
 		return
 	end
-	buttons.Attack.Label.Text = ATTACK_TEXT[weaponName] or "โจมตี"
+	buttons.Attack.Label.Text = ATTACK_TEXT[weaponName] or "Attack"
 	local block = buttons.Block
 	if block.Frame.Visible ~= hasShield then
 		block.Frame.Visible = hasShield
