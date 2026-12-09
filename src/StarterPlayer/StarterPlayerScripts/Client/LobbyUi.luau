@@ -27,7 +27,7 @@ local player = Players.LocalPlayer
 local gui
 local rankLabel, expFill, expLabel
 local stageLabel, stageHint, playButton, cancelButton, statusLabel, leftButton, rightButton
-local stagePanel, loadoutButton
+local stagePanel, loadoutButton, themeLabel, themeStroke
 local statusUntil = 0
 local playAction = nil -- คำสั่งของปุ่มเล่นตอนนี้: "Play" / "StartNow" / nil
 local touch = false
@@ -159,6 +159,11 @@ function LobbyUi.Refresh()
 	local stage = state.Stage
 	stageLabel.Text = string.format("Stage %d", stage)
 	stageLabel.TextColor3 = Color3.new(1, 1, 1)
+	-- ชื่อธีม + สีประจำด่าน (Config.Stages)
+	local theme = Config.Stages[stage]
+	themeLabel.Text = theme and theme.Name or ""
+	themeLabel.TextColor3 = theme and theme.Color or Color3.new(1, 1, 1)
+	themeStroke.Color = theme and theme.Color or Color3.fromRGB(80, 80, 80)
 	if leader then
 		stageHint.Text = stage < unlockedStage() and "5 waves — the last wave has a Boss" or "Highest unlocked stage — win to unlock the next"
 	else
@@ -202,7 +207,7 @@ function LobbyUi.Refresh()
 		or (action and Color3.fromRGB(70, 160, 80) or Color3.fromRGB(70, 74, 80))
 	cancelButton.Visible = leader and (status == "Searching" or status == "Found")
 	-- ปุ่มยกเลิกซ่อนอยู่ -> เลื่อนข้อความสถานะขึ้นและหดแผง
-	local statusY = cancelButton.Visible and 150 or 122
+	local statusY = cancelButton.Visible and 164 or 136
 	statusLabel.Position = UDim2.fromOffset(8, statusY)
 	stagePanel.Size = UDim2.fromOffset(210, statusY + (statusLabel.Text ~= "" and 32 or 4))
 end
@@ -256,17 +261,19 @@ function LobbyUi.Init(options)
 		text({ Size = UDim2.fromScale(1, 1), Text = "L", TextSize = 14, TextColor3 = ACCENT, TextStrokeTransparency = 1 }, key)
 	end
 
-	local panel = make("Frame", { Size = UDim2.fromOffset(210, 182), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = PANEL_COLOR, BackgroundTransparency = 0.2, BorderSizePixel = 0, LayoutOrder = 2 }, rightColumn or gui)
+	local panel = make("Frame", { Size = UDim2.fromOffset(210, 196), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = PANEL_COLOR, BackgroundTransparency = 0.2, BorderSizePixel = 0, LayoutOrder = 2 }, rightColumn or gui)
 	stagePanel = panel
 	corner(panel, 10)
 	text({ Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 6), Text = "Choose stage", TextSize = 13, TextColor3 = Color3.fromRGB(190, 190, 190) }, panel)
 	leftButton = button({ Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(10, 26), Text = "◀", TextSize = 15, BackgroundColor3 = Color3.fromRGB(55, 58, 66) }, panel)
 	rightButton = button({ Size = UDim2.fromOffset(30, 30), Position = UDim2.new(1, -40, 0, 26), Text = "▶", TextSize = 15, BackgroundColor3 = Color3.fromRGB(55, 58, 66) }, panel)
 	stageLabel = text({ Size = UDim2.new(1, -90, 0, 30), Position = UDim2.fromOffset(45, 26), Text = "", TextSize = 22 }, panel)
-	stageHint = text({ Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 58), Text = "", TextSize = 12, TextWrapped = true, TextColor3 = Color3.fromRGB(195, 195, 195) }, panel)
-	playButton = button({ Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 88), Text = touch and "Play" or "Play (K)", TextSize = 19, BackgroundColor3 = Color3.fromRGB(70, 160, 80) }, panel)
-	cancelButton = button({ Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 124), Text = touch and "Cancel" or "Cancel (X)", TextSize = 13, BackgroundColor3 = Color3.fromRGB(150, 60, 55), Visible = false }, panel)
-	statusLabel = text({ Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 122), Text = "", TextSize = 12, TextWrapped = true, TextColor3 = Color3.fromRGB(255, 200, 120) }, panel)
+	themeLabel = text({ Size = UDim2.new(1, -16, 0, 16), Position = UDim2.fromOffset(8, 56), Text = "", TextSize = 14 }, panel)
+	themeStroke = make("UIStroke", { Thickness = 2, Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, panel)
+	stageHint = text({ Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 72), Text = "", TextSize = 12, TextWrapped = true, TextColor3 = Color3.fromRGB(195, 195, 195) }, panel)
+	playButton = button({ Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 102), Text = touch and "Play" or "Play (K)", TextSize = 19, BackgroundColor3 = Color3.fromRGB(70, 160, 80) }, panel)
+	cancelButton = button({ Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 138), Text = touch and "Cancel" or "Cancel (X)", TextSize = 13, BackgroundColor3 = Color3.fromRGB(150, 60, 55), Visible = false }, panel)
+	statusLabel = text({ Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 136), Text = "", TextSize = 12, TextWrapped = true, TextColor3 = Color3.fromRGB(255, 200, 120) }, panel)
 	if touch then
 		touchScale(rankPanel)
 		touchScale(rightColumn)

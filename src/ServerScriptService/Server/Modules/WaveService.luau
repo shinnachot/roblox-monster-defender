@@ -24,6 +24,7 @@ local ServerMode = require(script.Parent.ServerMode)
 local MatchmakingService = require(script.Parent.MatchmakingService)
 local VillagerService = require(script.Parent.VillagerService)
 local GateService = require(script.Parent.GateService)
+local ArenaService = require(script.Parent.ArenaService)
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 
@@ -125,6 +126,7 @@ local function runMatch(stage, participants)
 	local waves = Config.Waves.Stages[stage]
 	BaseService.Reset()
 	MonsterService.ClearAll()
+	ArenaService.Load(stage) -- สนามรบ + แสงตามธีมของด่าน
 	workspace:SetAttribute("Stage", stage)
 	workspace:SetAttribute("StageCount", #Config.Waves.Stages)
 	workspace:SetAttribute("WaveCount", #waves)
@@ -191,6 +193,7 @@ local function returnToLobby()
 	VillagerService.Clear()
 	GateService.Clear()
 	BaseService.Reset()
+	ArenaService.Load(1) -- Lobby ใน Studio: กลับเป็นฉากด่าน 1
 	for _, player in Players:GetPlayers() do
 		if PlayerService.InMatch(player) then
 			PlayerService.LeaveMatch(player)
@@ -331,6 +334,7 @@ function WaveService.StartMatchServer()
 			return
 		end
 		workspace:SetAttribute("Stage", info.Stage)
+		ArenaService.Load(info.Stage) -- ฉากของด่านพร้อมตั้งแต่ทีมยังมาไม่ครบ
 
 		-- รอคนแรก (ไม่มีใครมาใน 60 วิ = ปล่อยให้ server ปิดเอง)
 		local giveUp = os.clock() + 60

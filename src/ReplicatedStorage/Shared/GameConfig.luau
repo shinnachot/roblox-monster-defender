@@ -327,7 +327,7 @@ Config.Map = {
 -- ประตูป้อม (GateService): เปิดอยู่ตอนเริ่ม -> ปิดเองเมื่อชาวบ้านเข้ามาครบ, ผู้เล่นเปิด/ปิดด้วยคันโยกด้านใน
 -- ปิดอยู่: monster ข้างนอกตีประตูแทนฐาน (ดาเมจ = BaseDamage) พลังหมด = พังทันที ศัตรูบุกเข้าได้
 Config.Gate = {
-	Stages = { [1] = true },
+	Stages = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true },
 	MaxHP = 300,
 	PlaneZ = -66, -- ตำแหน่งบานประตู (ผิวนอกกำแพงหน้า = -67): Z มากกว่านี้ = ด้านใน
 	HalfWidth = 8, -- ช่องประตู X = -8..8
@@ -367,6 +367,56 @@ Config.Party = {
 	ClaimTimeout = 15, -- ทีมที่ถูกจับคู่แล้วรอ host ส่งรหัส server นานสุดเท่านี้ ก่อนกลับไปหาใหม่
 	ArrivalTimeout = 25, -- server แมตช์รอทุกคนมาถึงนานสุด (นับจากคนแรกมาถึง)
 	ReunionTime = 60, -- กลับ Lobby แล้วรวมทีมเดิมให้เองภายในเวลานี้
+}
+
+-- ด่าน (Sprint 2): ชื่อ/สีในหน้าเลือกด่าน + สนามรบ + แสงตามธีม (ArenaService)
+-- Arena = ชื่อโมเดลใน ServerStorage.Arenas — ยังไม่มีโมเดลของด่านนั้นจะใช้ Stage1 แทน
+-- Lighting = ค่าของ Lighting, Atmosphere = ค่าของ Lighting.Atmosphere (ตั้งตอนเริ่มแมตช์, กลับเป็นด่าน 1 ตอนกลับ Lobby)
+-- Ambience = SoundId เสียงบรรยากาศวนตลอดแมตช์ (nil = ไม่มี)
+Config.Stages = {
+	[1] = {
+		Name = "Borderwood",
+		Color = Color3.fromRGB(110, 170, 80),
+		Arena = "Stage1",
+		Lighting = { ClockTime = 14.5, Brightness = 3, Ambient = Color3.fromRGB(70, 70, 70), OutdoorAmbient = Color3.fromRGB(70, 70, 70) },
+		Atmosphere = { Density = 0.3, Offset = 0.25, Haze = 0, Glare = 0, Color = Color3.fromRGB(199, 199, 199), Decay = Color3.fromRGB(106, 112, 125) },
+	},
+	[2] = {
+		Name = "Autumn Fields",
+		Color = Color3.fromRGB(225, 140, 60),
+		Arena = "Stage2",
+		Lighting = { ClockTime = 17.4, Brightness = 2.4, Ambient = Color3.fromRGB(95, 70, 55), OutdoorAmbient = Color3.fromRGB(120, 85, 60) },
+		Atmosphere = { Density = 0.35, Offset = 0.2, Haze = 1.2, Glare = 0.6, Color = Color3.fromRGB(240, 190, 140), Decay = Color3.fromRGB(150, 95, 70) },
+	},
+	[3] = {
+		Name = "Mistbog",
+		Color = Color3.fromRGB(110, 140, 100),
+		Arena = "Stage3",
+		Lighting = { ClockTime = 15, Brightness = 1.6, Ambient = Color3.fromRGB(70, 80, 65), OutdoorAmbient = Color3.fromRGB(90, 105, 85) },
+		-- หมอกต้องไม่หนาจนมองเป้าที่ 65 studs ไม่เห็น (เกณฑ์งานที่ 2)
+		Atmosphere = { Density = 0.45, Offset = 0, Haze = 2.5, Glare = 0, Color = Color3.fromRGB(170, 185, 160), Decay = Color3.fromRGB(95, 110, 90) },
+	},
+	[4] = {
+		Name = "Frostpass",
+		Color = Color3.fromRGB(140, 200, 240),
+		Arena = "Stage4",
+		Lighting = { ClockTime = 12.5, Brightness = 3.2, Ambient = Color3.fromRGB(95, 110, 130), OutdoorAmbient = Color3.fromRGB(130, 145, 165) },
+		Atmosphere = { Density = 0.38, Offset = 0.15, Haze = 1.5, Glare = 0.3, Color = Color3.fromRGB(215, 230, 245), Decay = Color3.fromRGB(150, 170, 200) },
+	},
+	[5] = {
+		Name = "Ember Caldera",
+		Color = Color3.fromRGB(230, 80, 50),
+		Arena = "Stage5",
+		Lighting = { ClockTime = 0.5, Brightness = 1.2, Ambient = Color3.fromRGB(90, 45, 35), OutdoorAmbient = Color3.fromRGB(110, 55, 40) },
+		Atmosphere = { Density = 0.4, Offset = 0.1, Haze = 1.8, Glare = 0, Color = Color3.fromRGB(150, 70, 50), Decay = Color3.fromRGB(90, 30, 20) },
+	},
+}
+
+-- ความยากต่อด่านของ monster ธรรมดา (ไม่ใช้กับ Boss — Boss มี StageHPScale/StageDamageScale ของตัวเอง)
+-- HP x (1 + HP x (stage - 1)), ดาเมจใส่ผู้เล่น/ฐาน/ประตู x (1 + Damage x (stage - 1))
+Config.StageScaling = {
+	HP = 0.05,
+	Damage = 0.03,
 }
 
 Config.Waves = {
@@ -451,7 +501,7 @@ local BALANCE_ATTRIBUTE = "BalanceOverrides"
 local BALANCE_SECTIONS = {
 	Player = true, Roll = true, HeadshotMultiplier = true, Base = true, Weapons = true, Armors = true,
 	Items = true, Loadout = true, Rewards = true, Upgrade = true, Monsters = true, Downed = true,
-	Pickup = true, AI = true, Ranks = true, Waves = true,
+	Pickup = true, AI = true, Ranks = true, Waves = true, StageScaling = true,
 }
 
 local function mergeBalance(target, patch, path, stats)

@@ -104,7 +104,7 @@ local function attachWeapon(model, weapon)
 	held.Parent = model
 end
 
--- options: { Stage = เลข stage, PlayerCount = จำนวนผู้เล่น } (ใช้คำนวณความแข็งของ Boss)
+-- options: { Stage = เลข stage, PlayerCount = จำนวนผู้เล่น } (ความแข็งตามด่าน + HP Boss x จำนวนผู้เล่น)
 function MonsterService.Spawn(kind, position, options)
 	local cfg = Config.Monsters[kind]
 	options = options or {}
@@ -134,11 +134,14 @@ function MonsterService.Spawn(kind, position, options)
 	model.Parent = folder
 	root:SetNetworkOwner(nil)
 
-	local maxHP = cfg.HP
-	local damageScale = 1
+	local maxHP, damageScale
 	if cfg.Boss then
-		maxHP = cfg.HP * playerCount * (1 + cfg.StageHPScale * (stage - 1))
-		damageScale = 1 + cfg.StageDamageScale * (stage - 1)
+		maxHP = cfg.HP * playerCount * (1 + (cfg.StageHPScale or 0) * (stage - 1))
+		damageScale = 1 + (cfg.StageDamageScale or 0) * (stage - 1)
+	else
+		-- monster ธรรมดาแข็งขึ้นตามด่าน (Config.StageScaling)
+		maxHP = math.round(cfg.HP * (1 + Config.StageScaling.HP * (stage - 1)))
+		damageScale = 1 + Config.StageScaling.Damage * (stage - 1)
 	end
 
 	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
@@ -186,6 +189,7 @@ function MonsterService.Spawn(kind, position, options)
 		end
 	end)
 
+	model:SetAttribute("MaxHP", maxHP) -- ไว้ตรวจความแข็งตามด่านตอนทดสอบ
 	if cfg.Boss then
 		workspace:SetAttribute("BossMaxHP", maxHP)
 		workspace:SetAttribute("BossHP", maxHP)
@@ -476,9 +480,9 @@ local function meleeAttack(m, now, targetPlayer, targetPos, hitGate)
 				PlayerService.Damage(targetPlayer, damage, origin)
 			end
 		elseif hitGate then
-			GateService.Damage(cfg.BaseDamage)
+			GateService.Damage(math.round(cfg.BaseDamage * m.DamageScale))
 		else
-			BaseService.Damage(cfg.BaseDamage)
+			BaseService.Damage(math.round(cfg.BaseDamage * m.DamageScale))
 		end
 	end)
 end
@@ -664,9 +668,9 @@ local function simulateProjectile(m, origin, velocity, ranged)
 			if player then
 				PlayerService.Damage(player, damage, origin)
 			elseif result.Instance:IsDescendantOf(BaseService.Model) then
-				BaseService.Damage(m.Cfg.BaseDamage)
+				BaseService.Damage(math.round(m.Cfg.BaseDamage * m.DamageScale))
 			elseif GateService.IsGatePart(result.Instance) then
-				GateService.Damage(m.Cfg.BaseDamage)
+				GateService.Damage(math.round(m.Cfg.BaseDamage * m.DamageScale))
 			end
 			return
 		end
