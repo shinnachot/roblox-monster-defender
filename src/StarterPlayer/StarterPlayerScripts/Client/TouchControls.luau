@@ -19,7 +19,7 @@ local LAYOUT = {
 	Block = { Size = 58, X = -158, Y = -130, Text = "Shield", TextSize = 15 },
 	Revive = { Size = 54, X = -226, Y = -46, Text = "Revive", TextSize = 14 },
 }
-local ATTACK_TEXT = { Sword = "Slash", Bow = "Shoot" }
+local ATTACK_TEXT = { Sword = "Slash", Spear = "Thrust", Bow = "Shoot" }
 
 local player = Players.LocalPlayer
 local callbacks = {}

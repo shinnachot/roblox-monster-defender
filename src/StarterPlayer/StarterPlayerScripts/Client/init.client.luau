@@ -202,16 +202,47 @@ local function startBlock()
 	Remotes.ShieldBlock:FireServer(true)
 end
 
----------------------------------------------------------------- ดาบ
+---------------------------------------------------------------- อาวุธประชิด (ดาบ / หอก)
+
+local function meleeCfg()
+	local cfg = Config.Weapons[equipped]
+	return cfg and cfg.Kind == "Melee" and cfg or nil
+end
+
+-- ท่าพุ่งแทง: ตัวพุ่งไปข้างหน้า seg.Lunge studs ระหว่างช่วงฟาด (แบบเดียวกับกลิ้ง แต่สั้นกว่า)
+local function lunge(seg)
+	local direction = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if direction.Magnitude < 0.1 then
+		return
+	end
+	direction = direction.Unit
+	task.delay(seg.Windup, function()
+		if not isAlive() or rolling then
+			return
+		end
+		local attachment = root:FindFirstChild("RootAttachment") or Instance.new("Attachment", root)
+		local mover = Instance.new("LinearVelocity")
+		mover.Attachment0 = attachment
+		mover.RelativeTo = Enum.ActuatorRelativeTo.World
+		mover.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+		mover.PrimaryTangentAxis = Vector3.xAxis
+		mover.SecondaryTangentAxis = Vector3.zAxis
+		mover.PlaneVelocity = Vector2.new(direction.X, direction.Z) * (seg.Lunge / seg.Strike)
+		mover.MaxForce = 1e6
+		mover.Parent = root
+		task.delay(seg.Strike, mover.Destroy, mover)
+	end)
+end
 
 local function trySwing()
 	local now = os.clock()
-	if now < nextSwingAt or rolling or blocking or not isAlive() then
+	local cfg = meleeCfg()
+	if not cfg or now < nextSwingAt or rolling or blocking or not isAlive() then
 		return
 	end
-	local combo = SwordCfg.Combo
+	local combo = cfg.Combo
 	local index = 1
-	if comboIndex < #combo and now - lastSwingEnd <= SwordCfg.ComboReset then
+	if comboIndex < #combo and now - lastSwingEnd <= cfg.ComboReset then
 		index = comboIndex + 1
 	end
 	local seg = combo[index]
@@ -227,6 +258,9 @@ local function trySwing()
 		MeleeFx.ShowTrail(weaponModel, strikeAt, strikeEndAt) -- แสงตามดาบช่วงฟาด
 	else
 		MeleeFx.PlaySlash(tracks[seg.Anim], seg, weaponModel) -- ท่าจากคลิป: ฟาดเร็ว + แสงตามดาบ
+	end
+	if seg.Lunge then
+		lunge(seg)
 	end
 	-- เสียงวืดตรงจังหวะดาบเหวี่ยง (ก่อนดาเมจเกิดเล็กน้อย)
 	task.delay(math.max(0, hitDelay - 0.1), Sfx.Play, "SwordSwing")
@@ -344,6 +378,7 @@ local function equip(weaponName)
 	cancelDraw(true)
 	stopBlock()
 	equipped = weaponName
+	comboIndex = 0
 	Hud.SetEquipped(weaponName)
 	TouchControls.SetEquipped(weaponName, hasShieldFor(weaponName))
 	Remotes.Equip:FireServer(weaponName)
@@ -426,8 +461,8 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 RunService.RenderStepped:Connect(function()
-	if mouseDown and equipped == "Sword" then
-		trySwing() -- กดค้าง = ฟันต่อคอมโบ
+	if mouseDown and meleeCfg() then
+		trySwing() -- กดค้าง = ฟัน/แทงต่อคอมโบ
 	end
 	if downed and hum then
 		local crawl = tracks[CRAWL]

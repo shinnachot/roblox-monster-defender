@@ -55,6 +55,21 @@ Config.Weapons = {
 			WalkSpeed = 8,
 		},
 	},
+	-- หอก: แทงตรงระยะไกล โดนทุกตัวที่อยู่ในแนวแทง (กล่องยาวแคบ) ไม่มีโล่
+	-- คอมโบ: แทงระดับเอว -> แทงจากเหนือไหล่ -> พุ่งแทง (ตัวพุ่งไปข้างหน้า Lunge studs, ระยะไกลขึ้น)
+	Spear = {
+		Kind = "Melee",
+		Hand = "Right",
+		Range = 12.5, -- studs จากตัวผู้เล่นถึงสุดแนวแทง (วัดถึงผิวลำตัว monster)
+		Width = 2.5, -- ครึ่งความกว้างของแนวแทง (studs) — ใช้กล่องแทนมุมกวาดแบบดาบ
+		ComboReset = 0.9,
+		Combo = {
+			{ Pose = "Thrust", Windup = 0.12, Strike = 0.09, Recover = 0.16, HitAt = 0.7, Damage = 14 },
+			{ Pose = "HighThrust", Windup = 0.12, Strike = 0.09, Recover = 0.16, HitAt = 0.7, Damage = 14 },
+			{ Pose = "LungeThrust", Windup = 0.18, Strike = 0.12, Recover = 0.24, HitAt = 0.7, Damage = 24, Range = 14, Lunge = 4 },
+		},
+		Trail = { Base = 4.5, Tip = 6.1 }, -- เฉพาะหัวหอก
+	},
 	Bow = {
 		Slot = 2,
 		Kind = "Bow",
@@ -104,6 +119,24 @@ Config.SlashPoses = {
 		{ Arm = { 0.1, 0.15, 1 }, Blade = { -0.6, 0.05, 0.8 }, Yaw = 0 },
 		{ Arm = { -0.75, 0.1, 0.55 }, Blade = { -0.95, 0, -0.2 }, Yaw = 45 },
 	},
+	-- หอก: ดึงมือกลับข้างสะโพก หัวหอกชี้หน้า -> ดันแขนตรงไปข้างหน้า
+	Thrust = {
+		{ Arm = { 0.45, -0.55, -0.35 }, Blade = { 0.05, 0.05, 1 }, Yaw = -30 },
+		{ Arm = { 0.3, -0.25, 0.6 }, Blade = { 0, 0.02, 1 }, Yaw = -5 },
+		{ Arm = { 0.1, 0, 1 }, Blade = { -0.02, 0, 1 }, Yaw = 20 },
+	},
+	-- หอก: ยกเหนือไหล่ แล้วแทงเฉียงลงไปข้างหน้า
+	HighThrust = {
+		{ Arm = { 0.55, 0.6, -0.4 }, Blade = { 0.05, -0.1, 1 }, Yaw = -30 },
+		{ Arm = { 0.3, 0.45, 0.6 }, Blade = { 0, -0.12, 1 }, Yaw = -5 },
+		{ Arm = { 0.1, 0.25, 1 }, Blade = { 0, -0.18, 1 }, Yaw = 20 },
+	},
+	-- หอก: ง้างลึก บิดตัวมาก แล้วพุ่งแทงสุดแขน
+	LungeThrust = {
+		{ Arm = { 0.55, -0.45, -0.6 }, Blade = { 0.08, 0.05, 1 }, Yaw = -50 },
+		{ Arm = { 0.3, -0.2, 0.7 }, Blade = { 0, 0.02, 1 }, Yaw = -10 },
+		{ Arm = { 0.05, 0.02, 1 }, Blade = { -0.02, 0, 1 }, Yaw = 30 },
+	},
 }
 
 -- แสงตามอาวุธระยะประชิด (ใช้ร่วมกันทุกชิ้น; อาวุธแต่ละชิ้น override สีได้ด้วย Trail.Color)
@@ -121,9 +154,9 @@ Config.MeleeTrail = {
 -- Model = โมเดลใน Assets.Armors ที่สวมบนตัวละครตอนเกราะยังเหลือ (หลุดร่วงเมื่อเกราะหมด)
 Config.Armors = {
 	Leather = { Name = "Leather Armor", Durability = 25, Model = "LeatherArmor" },
-	Chain = { Name = "Chain Armor", Durability = 50 },
-	Iron = { Name = "Iron Armor", Durability = 75 },
-	LegendArmor = { Name = "Legendary Armor", Durability = 100 },
+	Chain = { Name = "Chain Armor", Model = "ChainArmor", Durability = 50 },
+	Iron = { Name = "Iron Armor", Model = "IronArmor", Durability = 75 },
+	LegendArmor = { Name = "Legendary Armor", Model = "LegendArmor", Durability = 100 },
 }
 
 ---------------------------------------------------------------- Progression (เฟส 3, GDD ข้อ 3-5)
@@ -150,16 +183,16 @@ Config.Items = {
 	Bow = { Name = "Bow", Rank = "Bronze", Cost = 3, Kind = "Weapon", Upgradable = true, Order = 2, Model = "Bow", Desc = "Hold to draw, long range — comes with 1 arrow pack" },
 	-- ลูกธนู: ใส่ได้เฉพาะเมื่อมีธนู และมีธนูต้องมีอย่างน้อย 1 ชุด (Progression.ValidateLoadout)
 	ExtraArrows = { Name = "Arrows", Rank = "Bronze", Cost = 1, Kind = "Ammo", Repeatable = true, Arrows = 12, Order = 3, Model = "Arrow", Desc = "12 arrows per pack" },
-	Potion = { Name = "Healing Potion", Rank = "Bronze", Cost = 2, Kind = "Consumable", Charges = 2, Heal = 50, Order = 5, Icon = "🧪", Desc = "2 bottles, +50 HP each (F key)", TouchDesc = "2 bottles, +50 HP each (tap the potion slot to drink)" },
+	Potion = { Name = "Healing Potion", Model = "HealingPotion", Rank = "Bronze", Cost = 2, Kind = "Consumable", Charges = 2, Heal = 50, Order = 5, Icon = "🧪", Desc = "2 bottles, +50 HP each (F key)", TouchDesc = "2 bottles, +50 HP each (tap the potion slot to drink)" },
 	Leather = { Name = "Leather Armor", Rank = "Bronze", Cost = 2, Kind = "Armor", Upgradable = true, Order = 6, Model = "LeatherArmor", Icon = "🦺", Desc = "Armor 25" },
-	Spear = { Name = "Spear", Rank = "Silver", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 7, Icon = "🔱", Desc = "Long reach", Available = false },
-	Chain = { Name = "Chain Armor", Rank = "Silver", Cost = 4, Kind = "Armor", Upgradable = true, Order = 8, Icon = "⛓️", Desc = "Armor 50" },
-	Crossbow = { Name = "Crossbow", Rank = "Gold", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 9, Icon = "🏹", Desc = "Strong but slow to fire", Available = false },
-	Hammer = { Name = "Warhammer", Rank = "Gold", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 10, Icon = "🔨", Desc = "Heavy smash", Available = false },
+	Spear = { Name = "Spear", Model = "Spear", Rank = "Silver", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 7, Icon = "🔱", Desc = "Long-reach thrusts that pierce a line of enemies — 3rd hit lunges forward" },
+	Chain = { Name = "Chain Armor", Model = "ChainArmor", Rank = "Silver", Cost = 4, Kind = "Armor", Upgradable = true, Order = 8, Icon = "⛓️", Desc = "Armor 50" },
+	Crossbow = { Name = "Crossbow", Model = "Crossbow", Rank = "Gold", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 9, Icon = "🏹", Desc = "Strong but slow to fire", Available = false },
+	Hammer = { Name = "Warhammer", Model = "Warhammer", Rank = "Gold", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 10, Icon = "🔨", Desc = "Heavy smash", Available = false },
 	Musket = { Name = "Musket", Rank = "Platinum", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 11, Model = "Musket", Desc = "Sniper, 3s reload", Available = false },
-	Iron = { Name = "Iron Armor", Rank = "Platinum", Cost = 6, Kind = "Armor", Upgradable = true, Order = 12, Icon = "🛡️", Desc = "Armor 75" },
-	LegendSword = { Name = "Legendary Sword", Rank = "Legend", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 13, Icon = "⚔️", Desc = "", Available = false },
-	LegendArmor = { Name = "Legendary Armor", Rank = "Legend", Cost = 7, Kind = "Armor", Upgradable = true, Order = 14, Icon = "👑", Desc = "Armor 100" },
+	Iron = { Name = "Iron Armor", Model = "IronArmor", Rank = "Platinum", Cost = 6, Kind = "Armor", Upgradable = true, Order = 12, Icon = "🛡️", Desc = "Armor 75" },
+	LegendSword = { Name = "Legendary Sword", Model = "LegendSword", Rank = "Legend", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 13, Icon = "⚔️", Desc = "", Available = false },
+	LegendArmor = { Name = "Legendary Armor", Model = "LegendArmor", Rank = "Legend", Cost = 7, Kind = "Armor", Upgradable = true, Order = 14, Icon = "👑", Desc = "Armor 100" },
 }
 
 Config.Loadout = {

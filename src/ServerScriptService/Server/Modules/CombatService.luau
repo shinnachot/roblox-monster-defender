@@ -53,41 +53,52 @@ local function isUnitVector(v)
 	return typeof(v) == "Vector3" and v == v and math.abs(v.Magnitude - 1) < 0.01
 end
 
----------------------------------------------------------------- ดาบ
+---------------------------------------------------------------- อาวุธประชิด (ดาบ / หอก)
 
-local function swordHit(player, damage)
+-- เป้าที่ตำแหน่ง pos (รัศมีลำตัว radius) อยู่ในพื้นที่โจมตีของท่านี้ไหม
+--   ดาบ: มุมกวาด ArcDegrees ในระยะ Range
+--   หอก (มี Width): กล่องแคบยาวตามทิศที่หัน — โดนทุกตัวที่อยู่ในแนวแทง
+local function inMeleeArea(cfg, range, origin, look, pos, radius)
+	local offset = pos - origin
+	if math.abs(offset.Y) > 8 then
+		return false
+	end
+	local to = flat(offset)
+	local dist = to.Magnitude
+	if dist < 2.5 + radius then
+		return true -- ชิดตัว: โดนเสมอ
+	end
+	if cfg.Width then
+		local along = to:Dot(look)
+		local side = math.abs(to:Dot(Vector3.new(-look.Z, 0, look.X)))
+		return along > 0 and along <= range - 1 + radius and side <= cfg.Width + radius
+	end
+	return dist <= range - 1 + radius and to.Unit:Dot(look) >= math.cos(math.rad(cfg.ArcDegrees / 2))
+end
+
+local function meleeHit(player, weaponName, seg)
 	local char, _, root = PlayerService.GetCharacterParts(player)
 	local st = PlayerService.GetState(player)
-	if not char or not st or st.Equipped ~= "Sword" then
+	if not char or not st or st.Equipped ~= weaponName then
 		return
 	end
-	local cfg = Config.Weapons.Sword
-	damage = math.round(damage * PlayerService.DamageBonus(player, "Sword")) -- โบนัสอัพเกรด +3%/เลเวล
+	local cfg = Config.Weapons[weaponName]
+	local damage = math.round(seg.Damage * PlayerService.DamageBonus(player, weaponName)) -- โบนัสอัพเกรด +3%/เลเวล
+	local range = seg.Range or cfg.Range
 	local origin = root.Position
 	local look = flat(root.CFrame.LookVector).Unit
-	local minDot = math.cos(math.rad(cfg.ArcDegrees / 2))
 
 	local hits = {}
 	for model, m in MonsterService.GetActive() do
-		local offset = m.Root.Position - origin
-		local to = flat(offset)
-		local dist = to.Magnitude
-		-- ระยะดาบวัดถึงผิวลำตัว (monster ตัวใหญ่มีรัศมีมากกว่า)
-		local reach = cfg.Range - 1 + (m.Radius or 1)
-		if dist <= reach and math.abs(offset.Y) <= 8 and (dist < 2.5 + (m.Radius or 1) or to.Unit:Dot(look) >= minDot) then
+		-- ระยะวัดถึงผิวลำตัว (monster ตัวใหญ่มีรัศมีมากกว่า)
+		if inMeleeArea(cfg, range, origin, look, m.Root.Position, m.Radius or 1) then
 			table.insert(hits, model)
 		end
 	end
 	for _, dummy in CollectionService:GetTagged("TrainingDummy") do
 		local body = dummy.PrimaryPart
-		if body then
-			local offset = body.Position - origin
-			local to = flat(offset)
-			local radius = dummy:GetAttribute("Radius") or 1
-			if to.Magnitude <= cfg.Range - 1 + radius and math.abs(offset.Y) <= 8
-				and (to.Magnitude < 2.5 + radius or to.Unit:Dot(look) >= minDot) then
-				hitDummy(player, dummy, damage, false, body.Position + Vector3.new(0, 3, 0), "Sword")
-			end
+		if body and inMeleeArea(cfg, range, origin, look, body.Position, dummy:GetAttribute("Radius") or 1) then
+			hitDummy(player, dummy, damage, false, body.Position + Vector3.new(0, 3, 0), weaponName)
 		end
 	end
 	for _, model in hits do
@@ -95,21 +106,23 @@ local function swordHit(player, damage)
 		local numberPos = (head and head.Position or model:GetPivot().Position) + Vector3.new(0, 1.5, 0)
 		local applied = MonsterService.Damage(model, damage, player)
 		if applied then
-			Remotes.DamageDealt:FireClient(player, numberPos, damage, false, "Sword")
+			Remotes.DamageDealt:FireClient(player, numberPos, damage, false, weaponName)
 		end
 	end
 end
 
-local function onSwordSwing(player, comboIndex)
+-- Remote SwordSwing ใช้กับอาวุธประชิดทุกชิ้น (ชื่อเดิมจากตอนมีแต่ดาบ)
+local function onMeleeSwing(player, comboIndex)
 	local st = PlayerService.GetState(player)
-	if not st or st.Equipped ~= "Sword" or st.Blocking or not PlayerService.GetCharacterParts(player) then
+	local weaponName = st and st.Equipped
+	local cfg = weaponName and Config.Weapons[weaponName]
+	if not cfg or cfg.Kind ~= "Melee" or st.Blocking or not PlayerService.GetCharacterParts(player) then
 		return -- ยกโล่อยู่ฟันไม่ได้
 	end
 	local now = os.clock()
 	if now < st.NextSwing - SWING_TOLERANCE then
 		return -- กดเร็วกว่าคูลดาวน์
 	end
-	local cfg = Config.Weapons.Sword
 	local index = 1
 	if typeof(comboIndex) == "number" and comboIndex == st.ComboIndex + 1 and cfg.Combo[comboIndex]
 		and now - st.LastSwingEnd <= cfg.ComboReset + 0.3 then
@@ -121,9 +134,9 @@ local function onSwordSwing(player, comboIndex)
 	st.NextSwing = now + duration * 0.8
 	st.LastSwingEnd = now + duration
 	st.SwingCount = (st.SwingCount or 0) + 1
-	-- ให้ client อื่นเปิดแสงตามดาบของผู้เล่นคนนี้ ("ท่า:ลำดับ" — ลำดับทำให้ค่าเปลี่ยนทุกครั้งที่ฟัน)
+	-- ให้ client อื่นเปิดแสงตามอาวุธของผู้เล่นคนนี้ ("ท่า:ลำดับ" — ลำดับทำให้ค่าเปลี่ยนทุกครั้งที่ฟัน)
 	player:SetAttribute("MeleeSwing", index .. ":" .. st.SwingCount)
-	task.delay(hitDelay, swordHit, player, seg.Damage)
+	task.delay(hitDelay, meleeHit, player, weaponName, seg)
 end
 
 ---------------------------------------------------------------- ธนู
@@ -327,7 +340,7 @@ end
 
 function CombatService.Init()
 	Remotes.Equip.OnServerEvent:Connect(PlayerService.Equip)
-	Remotes.SwordSwing.OnServerEvent:Connect(onSwordSwing)
+	Remotes.SwordSwing.OnServerEvent:Connect(onMeleeSwing)
 	Remotes.BowDrawStart.OnServerEvent:Connect(onBowDrawStart)
 	Remotes.BowCancel.OnServerEvent:Connect(onBowCancel)
 	Remotes.BowFire.OnServerEvent:Connect(onBowFire)
