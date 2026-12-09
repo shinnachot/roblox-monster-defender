@@ -131,6 +131,22 @@ local function route(from, to)
 	return { Vector3.new(0, y, Config.Map.LaneEndZ), Vector3.new(0, y, Config.Map.GateZ + 10), to }
 end
 
+-- จุดเริ่มวิ่งที่ไม่ทับสิ่งกีดขวางของสนาม (ด่าน 2+ มีกองฟาง/ตอไม้ในช่วงนี้) — สุ่มใหม่สูงสุด 12 ครั้ง
+local function pickStart()
+	local params = OverlapParams.new()
+	params.RespectCanCollide = true
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { folder }
+	local start
+	for _ = 1, 12 do
+		start = Vector3.new(rng:NextNumber(-Cfg.StartSpreadX, Cfg.StartSpreadX), 4, Cfg.StartZ - rng:NextNumber(0, Cfg.StartDepth))
+		if #workspace:GetPartBoundsInBox(CFrame.new(start), Vector3.new(4, 5, 4), params) == 0 then
+			break
+		end
+	end
+	return start
+end
+
 local function runVillager(index, gen)
 	local model, hum = buildVillager(index)
 	if not model or gen ~= generation then
@@ -139,7 +155,7 @@ local function runVillager(index, gen)
 		end
 		return
 	end
-	local start = Vector3.new(rng:NextNumber(-Cfg.StartSpreadX, Cfg.StartSpreadX), 4, Cfg.StartZ - rng:NextNumber(0, Cfg.StartDepth))
+	local start = pickStart()
 	local col = (index - 1) % Cfg.ShelterColumns
 	local row = math.floor((index - 1) / Cfg.ShelterColumns)
 	local shelter = Cfg.Shelter

@@ -1,6 +1,6 @@
 -- MonsterService: spawn, AI (กติกาเปลี่ยนเป้าหมาย GDD ข้อ 7), ดาเมจ, กระสุน, ของดรอป และการตายของ monster
 -- แบบของ monster กำหนดใน GameConfig.Monsters:
---   ประชิด (มี AttackRange), ยิงไกล (มี Ranged), Boss (Boss = true: ฟันกวาด + เรียกลูกน้อง + กระโดดตะครุบถ้ามี Pounce)
+--   ประชิด (มี AttackRange), ยิงไกล (มี Ranged), ตัวฮีล (มี Healer), Boss (Boss = true: ฟันกวาด + เรียกลูกน้อง + กระโดดตะครุบถ้ามี Pounce)
 --   ท่าโจมตีจัดด้วยโค้ด (AttackAnim.Pose): server ตั้ง attribute AttackAt = เวลา server ที่เริ่มท่า ให้ client จัดท่าเอง
 --   โมเดลสี่ขา (attribute Quadruped): ไม่มีคลิปอนิเมชัน — ท่าวิ่ง/งับอยู่ใน Client/QuadrupedPose, ตายแล้วล้มตะแคง
 local Players = game:GetService("Players")
@@ -174,6 +174,7 @@ function MonsterService.Spawn(kind, position, options)
 		AimPlayer = nil,
 		NextSummon = os.clock() + (cfg.Summon and cfg.Summon.Interval * 0.5 or 0),
 		NextPounce = os.clock() + (cfg.Pounce and cfg.Pounce.Interval * 0.5 or 0),
+		NextHeal = os.clock() + (cfg.Healer and cfg.Healer.Interval * 0.5 or 0),
 		Dead = false,
 		Walk = loadTrack(animator, "MonsterWalk", Enum.AnimationPriority.Movement, true),
 		Attack = cfg.AttackAnim and loadTrack(animator, cfg.AttackAnim.Name, Enum.AnimationPriority.Action, false),
@@ -575,6 +576,116 @@ local function updateMelee(m, now)
 		meleeChase(m, now, targetRoot)
 	else
 		meleeBase(m, now)
+	end
+end
+
+---------------------------------------------------------------- AI: ตัวฮีล (Bog Shaman)
+
+-- ผู้เล่นบนพื้นระดับเดียวกันที่ใกล้ที่สุดในระยะ range (ไม่นับคนที่ประตูกั้นอยู่)
+local function nearestPlayerWithin(m, range)
+	local pos = m.Root.Position
+	local best, bestDist
+	for _, player in Players:GetPlayers() do
+		local char, _, root = PlayerService.GetTargetParts(player)
+		if char and not GateService.Separates(pos, root.Position)
+			and math.abs(root.Position.Y - pos.Y) <= Config.AI.MeleeHeightReach
+		then
+			local dist = flat(root.Position - pos).Magnitude
+			if dist <= range and (not bestDist or dist < bestDist) then
+				best, bestDist = root, dist
+			end
+		end
+	end
+	return best
+end
+
+-- พวกที่ฮีลให้ได้: ไม่ใช่ตัวเอง ไม่ใช่บอส ไม่ใช่ตัวฮีลด้วยกัน
+local function healable(m, other)
+	return other ~= m and not other.Dead and not other.Cfg.Boss and not other.Cfg.Healer
+end
+
+-- ฮีลทุกตัวที่เจ็บอยู่ในรัศมี; ไม่มีใครเจ็บ = รอเช็กใหม่เร็ว ๆ (ไม่เสียรอบ)
+local function tryHeal(m, now)
+	local h = m.Cfg.Healer
+	if now < m.NextHeal then
+		return false
+	end
+	local pos = m.Root.Position
+	local healed = {}
+	for _, other in active do
+		if healable(m, other) and other.HP < other.MaxHP and flat(other.Root.Position - pos).Magnitude <= h.Radius then
+			local amount = math.min(h.Amount, other.MaxHP - other.HP)
+			other.HP += amount
+			table.insert(healed, { other.Model, math.round(amount) })
+		end
+	end
+	if #healed == 0 then
+		m.NextHeal = now + 0.5
+		return false
+	end
+	m.NextHeal = now + h.Interval
+	stop(m)
+	m.BusyUntil = now + h.CastTime
+	m.Model:SetAttribute("HealAt", workspace:GetServerTimeNow()) -- client: ชูไม้เท้า
+	Remotes.MonsterHealed:FireAllClients(m.Model, healed, h.Radius)
+	Remotes.WorldSound:FireAllClients(m.Cfg.HealSound, pos)
+	return true
+end
+
+-- พวกที่อยู่หน้าสุด (ใกล้ฐานที่สุด) ในระยะ range
+local function frontAlly(m, range)
+	local base = BaseService.GetPosition()
+	local pos = m.Root.Position
+	local best, bestDist
+	for _, other in active do
+		if healable(m, other) and flat(other.Root.Position - pos).Magnitude <= range then
+			local dist = flat(other.Root.Position - base).Magnitude
+			if not bestDist or dist < bestDist then
+				best, bestDist = other, dist
+			end
+		end
+	end
+	return best
+end
+
+local function updateHealer(m, now)
+	local h = m.Cfg.Healer
+	-- โดนตี: ตีสวนเฉพาะคนตีที่อยู่ประชิด (ไม่ไล่ตามออกไป)
+	local targetRoot = validateTarget(m, h.FleeRange + 4)
+	if targetRoot and flat(targetRoot.Position - m.Root.Position).Magnitude <= m.Cfg.AttackRange + 1 then
+		meleeChase(m, now, targetRoot)
+		return
+	end
+	-- ผู้เล่นเข้ามาใกล้ -> ถอยหนีออกจากผู้เล่น
+	local threat = nearestPlayerWithin(m, h.FleeRange)
+	if threat then
+		local away = flat(m.Root.Position - threat.Position)
+		away = away.Magnitude > 0.1 and away.Unit or -Vector3.zAxis
+		MonsterNav.MoveTo(m, m.Root.Position + away * h.FleeDistance, now)
+		return
+	end
+	if tryHeal(m, now) then
+		return
+	end
+	local ally = frontAlly(m, h.FollowRange)
+	if not ally then
+		meleeBase(m, now) -- ไม่เหลือพวกให้ฮีลแล้ว -> เดินไปตีฐานเอง
+		return
+	end
+	-- ยืนหลังตัวหน้าสุด (ฝั่งที่ห่างฐาน) ให้อยู่ในรัศมีฮีล
+	local base = BaseService.GetPosition()
+	local allyPos = ally.Root.Position
+	local back = flat(allyPos - base)
+	back = back.Magnitude > 0.1 and back.Unit or -Vector3.zAxis
+	local spot = Vector3.new(allyPos.X, GROUND_ROOT_Y, allyPos.Z) + back * h.FollowDistance
+	if GateService.Separates(m.Root.Position, base) then
+		spot = Vector3.new(spot.X, spot.Y, math.min(spot.Z, Config.Gate.PlaneZ - h.GateStandOff))
+	end
+	if flat(spot - m.Root.Position).Magnitude <= 2.5 then
+		stop(m)
+		face(m, allyPos)
+	else
+		MonsterNav.MoveTo(m, spot, now)
 	end
 end
 
@@ -1003,6 +1114,8 @@ local function update(m, now)
 		updateBoss(m, now)
 	elseif m.Cfg.Ranged then
 		updateRanged(m, now)
+	elseif m.Cfg.Healer then
+		updateHealer(m, now)
 	else
 		updateMelee(m, now)
 	end
@@ -1013,6 +1126,10 @@ function MonsterService.Init()
 	local telegraph = Remotes:FindFirstChild("AttackTelegraph") or Instance.new("RemoteEvent")
 	telegraph.Name = "AttackTelegraph"
 	telegraph.Parent = Remotes
+	-- MonsterHealed(RemoteEvent -> client): (โมเดลตัวฮีล, { {โมเดลที่ได้ฮีล, จำนวน}, ... }, รัศมีฮีล)
+	local healed = Remotes:FindFirstChild("MonsterHealed") or Instance.new("RemoteEvent")
+	healed.Name = "MonsterHealed"
+	healed.Parent = Remotes
 
 	local accumulator = 0
 	RunService.Heartbeat:Connect(function(dt)

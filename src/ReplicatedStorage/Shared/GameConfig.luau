@@ -307,6 +307,37 @@ Config.Monsters = {
 		DeathSound = "WolfDeath",
 	},
 
+	-- ด่าน 3: ตัวฮีล เดินตามหลังกลุ่ม ยืนฮีลพวกเดียวกันรอบตัว ผู้เล่นต้องบุกเข้าไปเก็บก่อน
+	-- ผู้เล่นเข้าใกล้ -> ถอยหนี, โดนตี -> ตีสวนด้วยไม้เท้า; ไม่เหลือพวกให้ฮีลแล้วค่อยเดินไปตีฐานเอง
+	BogShaman = {
+		Template = "Lizard",
+		Scale = 0.85,
+		DisplayName = "Bog Shaman",
+		HP = 80,
+		Damage = 6,
+		BaseDamage = 6,
+		WalkSpeed = 9,
+		AttackRange = 5,
+		AttackCooldown = 1.6,
+		Weapon = { Model = "ShamanStaff", Hand = "Right" },
+		Healer = {
+			Interval = 4, -- ฮีลทุกกี่วินาที
+			Amount = 25,
+			Radius = 20, -- ฮีล monster ทุกตัวในรัศมีนี้ (ไม่ฮีลตัวเอง ไม่ฮีลบอส ไม่ฮีล Shaman ด้วยกัน)
+			CastTime = 0.5, -- ยืนชูไม้เท้าค้างตอนฮีล
+			FollowRange = 90, -- หาพวกที่อยู่หน้าสุดในระยะนี้แล้วเดินตามหลัง
+			FollowDistance = 12, -- ยืนห่างหลังตัวหน้าสุดเท่านี้ (อยู่ในรัศมีฮีล)
+			GateStandOff = 15, -- ประตูปิด: ไม่เข้าใกล้ประตูเกินนี้ (ตัวที่ฟันประตูยังอยู่ในรัศมีฮีล)
+			FleeRange = 12, -- ผู้เล่นเข้ามาใกล้เท่านี้ -> ถอยหนี
+			FleeDistance = 10,
+		},
+		AttackAnim = { Name = "SwordSlash3", Start = 0.5, Hit = 1.25, End = 1.8, Speed = 1.5 },
+		DeathAnim = { Name = "GoblinDeath", Start = 0.7, Hold = 2.3, Speed = 1.6 },
+		AttackSound = "ShamanHiss",
+		HealSound = "ShamanHeal",
+		DeathSound = "ShamanDeath",
+	},
+
 	-- Boss ด่าน 2: เร็วกว่า Warlord แต่ HP น้อยกว่า — ค่าพลังของตัวเอง ไม่คูณตามด่าน
 	-- ตะปบครึ่งวงหน้า + กระโดดตะครุบใส่ผู้เล่นบนพื้น (วงเตือนที่จุดลง) + หอนเรียก Dire Wolf
 	WerewolfAlpha = {
@@ -385,7 +416,7 @@ Config.Gate = {
 
 -- ฉากเปิดด่าน: ชาวบ้านวิ่งหนี monster เข้ามาหลบในป้อมช่วงนับถอยหลัง (VillagerService)
 Config.Villagers = {
-	Stages = { [1] = true },
+	Stages = { [1] = true, [2] = true, [3] = true },
 	Count = 6,
 	Stagger = 0.35, -- ออกวิ่งห่างกันคนละเท่านี้ (วินาที)
 	Speed = 20,
@@ -439,7 +470,8 @@ Config.Stages = {
 		Name = "Mistbog",
 		Color = Color3.fromRGB(110, 140, 100),
 		Arena = "Stage3",
-		Image = "rbxassetid://92176098705260", -- ภาพหน้าเลือกด่าน (ตอนนี้ = สนามด่าน 1 + แสงธีม; ถ่ายใหม่เมื่อสร้างฉากด่านนี้)
+		Image = "rbxassetid://73869090327015", -- ภาพหน้าเลือกด่าน
+		Ambience = "rbxassetid://9112809746", -- กบร้อง + แมลงหวี่ หนองน้ำ
 		Lighting = { ClockTime = 15, Brightness = 1.6, Ambient = Color3.fromRGB(70, 80, 65), OutdoorAmbient = Color3.fromRGB(90, 105, 85) },
 		-- หมอกต้องไม่หนาจนมองเป้าที่ 65 studs ไม่เห็น (เกณฑ์งานที่ 2)
 		Atmosphere = { Density = 0.45, Offset = 0, Haze = 2.5, Glare = 0, Color = Color3.fromRGB(170, 185, 160), Decay = Color3.fromRGB(95, 110, 90) },
@@ -492,12 +524,12 @@ Config.Waves = {
 			{ Goblin = 14, SkeletonArcher = 6, DireWolf = 8 },
 			{ WerewolfAlpha = 1, Goblin = 6, SkeletonArcher = 3 },
 		},
-		[3] = {
-			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2 },
-			{ Goblin = 12, SkeletonArcher = 4, OrcBrute = 2 },
-			{ Goblin = 12, SkeletonArcher = 6, OrcBrute = 4 },
-			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 4 },
-			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2 },
+		[3] = { -- Mistbog: Dire Wolf ผสมตั้งแต่ wave 1, Bog Shaman เริ่ม wave 2
+			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2, DireWolf = 4 },
+			{ Goblin = 12, SkeletonArcher = 4, OrcBrute = 2, DireWolf = 4, BogShaman = 1 },
+			{ Goblin = 12, SkeletonArcher = 5, OrcBrute = 3, DireWolf = 6, BogShaman = 2 },
+			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 4, DireWolf = 6, BogShaman = 3 },
+			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2, BogShaman = 2 },
 		},
 		[4] = {
 			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 2 },

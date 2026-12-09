@@ -1,5 +1,6 @@
 -- MonsterPose: ท่าเล็งของ monster ยิงไกล (Skeleton Archer ง้างธนู, Goblin Musketeer ประทับปืน)
 --   และท่าหอนของ Boss (Werewolf Alpha: เงยหน้า กางแขน) จาก attribute HowlUntil (เวลา server ที่หอนจบ)
+--   และท่าฮีลของ Bog Shaman (ชูไม้เท้าขึ้นฟ้า) จาก attribute HealAt (เวลา server ที่เริ่มฮีล) นาน CAST_TIME
 -- server ตั้ง attribute AimAt (Vector3) + AimKind ("Bow"/"Rifle") บนโมเดลระหว่างเล็ง
 -- client แต่ละเครื่องตั้งมุมข้อต่อแขน/คอเองทุกเฟรม (หลัง animation) — ผู้เล่นจึงเห็นว่ากำลังถูกเล็งและหลบทัน
 local RunService = game:GetService("RunService")
@@ -8,6 +9,7 @@ local MonsterPose = {}
 
 local folder = workspace:WaitForChild("Monsters")
 local rigs = setmetatable({}, { __mode = "k" }) -- [Model] = { joints..., Weight }
+local CAST_TIME = 0.6
 
 local JOINTS = {
 	LeftShoulder = "LeftUpperArm",
@@ -119,25 +121,45 @@ local function howlPose(rig)
 	end
 end
 
+-- ฮีล: ยกมือขวาขึ้นหน้าหัว ไม้เท้าตั้งตรงชูขึ้นฟ้า เงยหน้าเล็กน้อย
+-- (ไม้เท้าวางตามแกน +Y ของมือ: หักข้อมือให้ +Y ของมือชี้ขึ้น ไม่งั้นแขนชูแล้วไม้เท้าจะทิ่มลง)
+local function castPose(rig)
+	local torso = rig.UpperTorso.CFrame.Rotation
+	local look, right, up = torso.LookVector, torso.RightVector, Vector3.yAxis
+	local upperArm = limbRotation((look * 0.55 + up * 0.75 + right * 0.3).Unit, look)
+	local foreArm = limbRotation((up * 0.9 + look * 0.4).Unit, look)
+	local hand = limbRotation(-(up + look * 0.15).Unit, look)
+	pose(rig, "RightShoulder", torso, upperArm)
+	pose(rig, "RightElbow", upperArm, foreArm)
+	pose(rig, "RightWrist", foreArm, hand)
+	pose(rig, "Neck", torso, CFrame.lookAt(Vector3.zero, (look + up * 0.45).Unit))
+end
+
 RunService.Stepped:Connect(function(_, dt)
 	local serverNow = workspace:GetServerTimeNow()
 	for _, model in folder:GetChildren() do
 		local aimAt = model:GetAttribute("AimAt")
 		local howlUntil = model:GetAttribute("HowlUntil")
 		local howling = howlUntil ~= nil and howlUntil > serverNow
-		local active = aimAt ~= nil or howling
+		local healAt = model:GetAttribute("HealAt")
+		local casting = healAt ~= nil and serverNow - healAt < CAST_TIME
+		local active = aimAt ~= nil or howling or casting
 		local rig = (active or rigs[model]) and getRig(model)
 		if rig then
 			rig.Weight += ((active and 1 or 0) - rig.Weight) * math.min(1, dt * 12)
 			if aimAt then
 				rig.LastAim = aimAt
-				rig.Howl = false
+				rig.Mode = "Aim"
 			elseif howling then
-				rig.Howl = true
+				rig.Mode = "Howl"
+			elseif casting then
+				rig.Mode = "Cast"
 			end
 			if rig.Weight > 0.02 then
-				if rig.Howl then
+				if rig.Mode == "Howl" then
 					howlPose(rig)
+				elseif rig.Mode == "Cast" then
+					castPose(rig)
 				elseif rig.LastAim then
 					aimPose(rig, rig.LastAim, model:GetAttribute("AimKind"))
 				end
