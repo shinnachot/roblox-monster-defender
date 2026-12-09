@@ -25,6 +25,7 @@ local LobbyUi = require(script:WaitForChild("LobbyUi"))
 local PartyUi = require(script:WaitForChild("PartyUi"))
 local LoadoutUi = require(script:WaitForChild("LoadoutUi"))
 local RewardUi = require(script:WaitForChild("RewardUi"))
+local StageSelectUi = require(script:WaitForChild("StageSelectUi"))
 require(script:WaitForChild("MonsterPose")) -- ท่าเล็งของ monster ยิงไกล (ทำงานเอง)
 require(script:WaitForChild("RankBadges")) -- ป้าย rank เหนือหัวผู้เล่น (ทำงานเอง)
 require(script:WaitForChild("MusicController")) -- เพลงตามสถานะเกม + ปุ่มปิดเพลง (ทำงานเอง)
@@ -578,15 +579,16 @@ end)
 LobbyUi.OnOpenLoadout = function()
 	if not RewardUi.IsOpen() then
 		PartyUi.Close()
+		StageSelectUi.Close()
 		LoadoutUi.Open()
 	end
 end
--- เปิดหีบ/คลัง/หน้าทีมอยู่: ปุ่ม K ไม่เริ่มด่าน
+-- เปิดหีบ/คลัง/หน้าทีมอยู่: ปุ่ม K ไม่เริ่มด่าน (หน้าเลือกด่านเปิดอยู่: K ปิดหน้า — LobbyUi จัดการเอง)
 LobbyUi.IsBlocked = function()
-	return RewardUi.IsOpen() or LoadoutUi.IsOpen() or PartyUi.IsOpen()
+	return RewardUi.IsOpen() or LoadoutUi.IsOpen() or PartyUi.IsOpen() or StageSelectUi.IsOpen()
 end
 PartyUi.IsBlocked = function()
-	return RewardUi.IsOpen() or LoadoutUi.IsOpen()
+	return RewardUi.IsOpen() or LoadoutUi.IsOpen() or StageSelectUi.IsOpen()
 end
 RewardUi.Init()
 Hud.Init({ Touch = TouchControls.IsTouchDevice() })

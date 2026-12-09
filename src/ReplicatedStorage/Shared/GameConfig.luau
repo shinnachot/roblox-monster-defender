@@ -378,6 +378,7 @@ Config.Stages = {
 		Name = "Borderwood",
 		Color = Color3.fromRGB(110, 170, 80),
 		Arena = "Stage1",
+		Image = "rbxassetid://114181762147967", -- ภาพหน้าเลือกด่าน (ตอนนี้ = สนามด่าน 1 + แสงธีม; ถ่ายใหม่เมื่อสร้างฉากด่านนี้)
 		Lighting = { ClockTime = 14.5, Brightness = 3, Ambient = Color3.fromRGB(70, 70, 70), OutdoorAmbient = Color3.fromRGB(70, 70, 70) },
 		Atmosphere = { Density = 0.3, Offset = 0.25, Haze = 0, Glare = 0, Color = Color3.fromRGB(199, 199, 199), Decay = Color3.fromRGB(106, 112, 125) },
 	},
@@ -385,6 +386,7 @@ Config.Stages = {
 		Name = "Autumn Fields",
 		Color = Color3.fromRGB(225, 140, 60),
 		Arena = "Stage2",
+		Image = "rbxassetid://109900748293579", -- ภาพหน้าเลือกด่าน (ตอนนี้ = สนามด่าน 1 + แสงธีม; ถ่ายใหม่เมื่อสร้างฉากด่านนี้)
 		Lighting = { ClockTime = 17.4, Brightness = 2.4, Ambient = Color3.fromRGB(95, 70, 55), OutdoorAmbient = Color3.fromRGB(120, 85, 60) },
 		Atmosphere = { Density = 0.35, Offset = 0.2, Haze = 1.2, Glare = 0.6, Color = Color3.fromRGB(240, 190, 140), Decay = Color3.fromRGB(150, 95, 70) },
 	},
@@ -392,6 +394,7 @@ Config.Stages = {
 		Name = "Mistbog",
 		Color = Color3.fromRGB(110, 140, 100),
 		Arena = "Stage3",
+		Image = "rbxassetid://92176098705260", -- ภาพหน้าเลือกด่าน (ตอนนี้ = สนามด่าน 1 + แสงธีม; ถ่ายใหม่เมื่อสร้างฉากด่านนี้)
 		Lighting = { ClockTime = 15, Brightness = 1.6, Ambient = Color3.fromRGB(70, 80, 65), OutdoorAmbient = Color3.fromRGB(90, 105, 85) },
 		-- หมอกต้องไม่หนาจนมองเป้าที่ 65 studs ไม่เห็น (เกณฑ์งานที่ 2)
 		Atmosphere = { Density = 0.45, Offset = 0, Haze = 2.5, Glare = 0, Color = Color3.fromRGB(170, 185, 160), Decay = Color3.fromRGB(95, 110, 90) },
@@ -400,6 +403,7 @@ Config.Stages = {
 		Name = "Frostpass",
 		Color = Color3.fromRGB(140, 200, 240),
 		Arena = "Stage4",
+		Image = "rbxassetid://74762367238104", -- ภาพหน้าเลือกด่าน (ตอนนี้ = สนามด่าน 1 + แสงธีม; ถ่ายใหม่เมื่อสร้างฉากด่านนี้)
 		Lighting = { ClockTime = 12.5, Brightness = 3.2, Ambient = Color3.fromRGB(95, 110, 130), OutdoorAmbient = Color3.fromRGB(130, 145, 165) },
 		Atmosphere = { Density = 0.38, Offset = 0.15, Haze = 1.5, Glare = 0.3, Color = Color3.fromRGB(215, 230, 245), Decay = Color3.fromRGB(150, 170, 200) },
 	},
@@ -407,6 +411,7 @@ Config.Stages = {
 		Name = "Ember Caldera",
 		Color = Color3.fromRGB(230, 80, 50),
 		Arena = "Stage5",
+		Image = "rbxassetid://81922623542927", -- ภาพหน้าเลือกด่าน (ตอนนี้ = สนามด่าน 1 + แสงธีม; ถ่ายใหม่เมื่อสร้างฉากด่านนี้)
 		Lighting = { ClockTime = 0.5, Brightness = 1.2, Ambient = Color3.fromRGB(90, 45, 35), OutdoorAmbient = Color3.fromRGB(110, 55, 40) },
 		Atmosphere = { Density = 0.4, Offset = 0.1, Haze = 1.8, Glare = 0, Color = Color3.fromRGB(150, 70, 50), Decay = Color3.fromRGB(90, 30, 20) },
 	},

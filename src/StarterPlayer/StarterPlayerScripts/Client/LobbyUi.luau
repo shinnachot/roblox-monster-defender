@@ -1,8 +1,8 @@
--- LobbyUi: UI ตอนอยู่ Lobby — rank + แถบ EXP, เลือกด่าน (ได้ถึงด่านที่ปลดล็อค), ปุ่ม เล่น
--- ปุ่มลัด Loadout มุมขวาบน (คอมกด L)
+-- LobbyUi: UI ตอนอยู่ Lobby — rank + แถบ EXP, แผงด่านที่เลือก + ปุ่ม Choose stage, ปุ่ม Loadout มุมขวาบน (คอมกด L)
 -- ซ่อนทั้งหมดเมื่ออยู่ในแมตช์ (attribute InMatch บน Player) หรืออยู่ใน server แมตช์ (workspace.ServerMode = "Match")
 -- เฟส 4: ด่านกับปุ่มเล่นเป็นของทีม (PartyUi) — หัวหน้าเลือกด่าน/กดเล่น, ไม่ครบ 3 คน -> หาผู้เล่น 30 วิ
---   คอม: K = เล่น / เริ่มเลย, X = ยกเลิกการหา
+-- Sprint 2: เลือกด่าน + Play อยู่ในหน้าเลือกด่าน (StageSelectUi)
+--   คอม: K = เปิด/ปิดหน้าเลือกด่าน (ระหว่างหาผู้เล่น K = เริ่มเลย), X = ยกเลิกการหา
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,6 +13,7 @@ local Config = require(Shared:WaitForChild("GameConfig"))
 local Progression = require(Shared:WaitForChild("Progression"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local PartyUi = require(script.Parent:WaitForChild("PartyUi"))
+local StageSelectUi = require(script.Parent:WaitForChild("StageSelectUi"))
 
 local LobbyUi = {}
 
@@ -26,10 +27,11 @@ local ACCENT = Color3.fromRGB(255, 196, 64)
 local player = Players.LocalPlayer
 local gui
 local rankLabel, expFill, expLabel
-local stageLabel, stageHint, playButton, cancelButton, statusLabel, leftButton, rightButton
+local stageLabel, playButton, cancelButton, statusLabel
 local stagePanel, loadoutButton, themeLabel, themeStroke
 local statusUntil = 0
-local playAction = nil -- คำสั่งของปุ่มเล่นตอนนี้: "Play" / "StartNow" / nil
+local playAction = nil -- คำสั่งของปุ่มในแผงขวาตอนนี้: "Choose" (เปิดหน้าเลือกด่าน) / "StartNow" / nil
+local modalAction, modalInfo = nil, "" -- ปุ่ม Play ในหน้าเลือกด่าน: "Play" / nil + ข้อความใต้การ์ด
 local touch = false
 
 local function make(className, props, parent)
@@ -76,19 +78,10 @@ local function setStatus(message, seconds)
 	statusUntil = os.clock() + (seconds or 3)
 end
 
-local function changeStage(delta)
-	local state = PartyUi.GetState()
-	if not state or not PartyUi.IsLeader() or state.Status ~= "Idle" then
-		return
-	end
-	local stage = math.clamp(state.Stage + delta, 1, #Config.Waves.Stages)
-	if stage ~= state.Stage then
-		task.spawn(PartyUi.Action, "SetStage", stage)
-	end
-end
-
 local function press()
-	if playAction then
+	if playAction == "Choose" then
+		StageSelectUi.Toggle()
+	elseif playAction then
 		local action = playAction
 		playAction = nil -- กันกดซ้ำจนกว่าสถานะใหม่จะมา
 		task.spawn(PartyUi.Action, action)
@@ -123,6 +116,7 @@ function LobbyUi.Refresh()
 	end
 	gui.Enabled = player:GetAttribute("InMatch") ~= true and workspace:GetAttribute("ServerMode") ~= "Match"
 	if not gui.Enabled then
+		StageSelectUi.Close()
 		return
 	end
 
@@ -145,12 +139,10 @@ function LobbyUi.Refresh()
 	local state = PartyUi.GetState()
 	if not state then
 		stageLabel.Text = "..."
-		stageHint.Text = ""
-		leftButton.Visible = false
-		rightButton.Visible = false
 		playButton.Visible = false
 		cancelButton.Visible = false
 		playAction = nil
+		modalAction = nil
 		return
 	end
 	local leader = PartyUi.IsLeader()
@@ -164,25 +156,21 @@ function LobbyUi.Refresh()
 	themeLabel.Text = theme and theme.Name or ""
 	themeLabel.TextColor3 = theme and theme.Color or Color3.new(1, 1, 1)
 	themeStroke.Color = theme and theme.Color or Color3.fromRGB(80, 80, 80)
-	if leader then
-		stageHint.Text = stage < unlockedStage() and "5 waves — the last wave has a Boss" or "Highest unlocked stage — win to unlock the next"
-	else
-		stageHint.Text = stage > unlockedStage() and "Leader's pick — win to unlock this stage too" or "The team leader picks the stage"
-	end
-	leftButton.Visible = leader and idle and stage > 1
-	rightButton.Visible = leader and idle and stage < math.min(unlockedStage(), #Config.Waves.Stages)
 
 	local fortBusy = RunService:IsStudio() and (workspace:GetAttribute("MatchPhase") or "Lobby") ~= "Lobby"
 	local label, action, info
+	modalAction, modalInfo = nil, ""
 	if idle then
+		-- หัวหน้าและลูกทีมเปิดหน้าเลือกด่านได้ (ลูกทีมดูอย่างเดียว)
+		label = touch and "Choose stage" or "Choose stage (K)"
+		action = "Choose"
 		if leader then
-			label = touch and "Play" or "Play (K)"
-			action = not fortBusy and "Play" or nil
-			info = fortBusy and "Other players are fighting at the fort — wait for the match to end"
+			modalAction = not fortBusy and "Play" or nil
+			modalInfo = fortBusy and "Other players are fighting at the fort — wait for the match to end"
 				or (#state.Members < state.MaxSize and "Team under 3: will search for players for 30s" or "")
+			info = fortBusy and modalInfo or ""
 		else
-			label = "Waiting for leader"
-			info = "The team leader starts the game"
+			info = "The team leader picks the stage"
 		end
 	elseif status == "Searching" then
 		label = leader and (touch and "Start now" or "Start now (K)") or "Searching for players..."
@@ -207,7 +195,7 @@ function LobbyUi.Refresh()
 		or (action and Color3.fromRGB(70, 160, 80) or Color3.fromRGB(70, 74, 80))
 	cancelButton.Visible = leader and (status == "Searching" or status == "Found")
 	-- ปุ่มยกเลิกซ่อนอยู่ -> เลื่อนข้อความสถานะขึ้นและหดแผง
-	local statusY = cancelButton.Visible and 164 or 136
+	local statusY = cancelButton.Visible and 142 or 114
 	statusLabel.Position = UDim2.fromOffset(8, statusY)
 	stagePanel.Size = UDim2.fromOffset(210, statusY + (statusLabel.Text ~= "" and 32 or 4))
 end
@@ -261,35 +249,45 @@ function LobbyUi.Init(options)
 		text({ Size = UDim2.fromScale(1, 1), Text = "L", TextSize = 14, TextColor3 = ACCENT, TextStrokeTransparency = 1 }, key)
 	end
 
-	local panel = make("Frame", { Size = UDim2.fromOffset(210, 196), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = PANEL_COLOR, BackgroundTransparency = 0.2, BorderSizePixel = 0, LayoutOrder = 2 }, rightColumn or gui)
+	local panel = make("Frame", { Size = UDim2.fromOffset(210, 150), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = PANEL_COLOR, BackgroundTransparency = 0.2, BorderSizePixel = 0, LayoutOrder = 2 }, rightColumn or gui)
 	stagePanel = panel
 	corner(panel, 10)
-	text({ Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 6), Text = "Choose stage", TextSize = 13, TextColor3 = Color3.fromRGB(190, 190, 190) }, panel)
-	leftButton = button({ Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(10, 26), Text = "◀", TextSize = 15, BackgroundColor3 = Color3.fromRGB(55, 58, 66) }, panel)
-	rightButton = button({ Size = UDim2.fromOffset(30, 30), Position = UDim2.new(1, -40, 0, 26), Text = "▶", TextSize = 15, BackgroundColor3 = Color3.fromRGB(55, 58, 66) }, panel)
-	stageLabel = text({ Size = UDim2.new(1, -90, 0, 30), Position = UDim2.fromOffset(45, 26), Text = "", TextSize = 22 }, panel)
-	themeLabel = text({ Size = UDim2.new(1, -16, 0, 16), Position = UDim2.fromOffset(8, 56), Text = "", TextSize = 14 }, panel)
+	text({ Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 6), Text = "Stage", TextSize = 13, TextColor3 = Color3.fromRGB(190, 190, 190) }, panel)
+	stageLabel = text({ Size = UDim2.new(1, -16, 0, 30), Position = UDim2.fromOffset(8, 22), Text = "", TextSize = 22 }, panel)
+	themeLabel = text({ Size = UDim2.new(1, -16, 0, 16), Position = UDim2.fromOffset(8, 52), Text = "", TextSize = 14 }, panel)
 	themeStroke = make("UIStroke", { Thickness = 2, Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, panel)
-	stageHint = text({ Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 72), Text = "", TextSize = 12, TextWrapped = true, TextColor3 = Color3.fromRGB(195, 195, 195) }, panel)
-	playButton = button({ Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 102), Text = touch and "Play" or "Play (K)", TextSize = 19, BackgroundColor3 = Color3.fromRGB(70, 160, 80) }, panel)
-	cancelButton = button({ Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 138), Text = touch and "Cancel" or "Cancel (X)", TextSize = 13, BackgroundColor3 = Color3.fromRGB(150, 60, 55), Visible = false }, panel)
-	statusLabel = text({ Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 136), Text = "", TextSize = 12, TextWrapped = true, TextColor3 = Color3.fromRGB(255, 200, 120) }, panel)
+	playButton = button({ Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 76), Text = touch and "Choose stage" or "Choose stage (K)", TextSize = 17, BackgroundColor3 = Color3.fromRGB(70, 160, 80) }, panel)
+	cancelButton = button({ Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 114), Text = touch and "Cancel" or "Cancel (X)", TextSize = 13, BackgroundColor3 = Color3.fromRGB(150, 60, 55), Visible = false }, panel)
+	statusLabel = text({ Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 114), Text = "", TextSize = 12, TextWrapped = true, TextColor3 = Color3.fromRGB(255, 200, 120) }, panel)
 	if touch then
 		touchScale(rankPanel)
 		touchScale(rightColumn)
 	end
 
-	leftButton.Activated:Connect(function()
-		changeStage(-1)
-	end)
-	rightButton.Activated:Connect(function()
-		changeStage(1)
-	end)
 	playButton.Activated:Connect(press)
 	cancelButton.Activated:Connect(cancel)
-	-- คอม: เมาส์ถูกล็อกกลางจอ จึงใช้ปุ่ม K เริ่ม / X ยกเลิก
+	StageSelectUi.Init({
+		Touch = touch,
+		UnlockedStage = unlockedStage,
+		PlayAction = function()
+			return modalAction
+		end,
+		PlayInfo = function()
+			return modalInfo
+		end,
+	})
+	-- คอม: เมาส์ถูกล็อกกลางจอ จึงใช้ปุ่ม K เปิดหน้าเลือกด่าน / เริ่มเลย, X ยกเลิก
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not gui.Enabled or (LobbyUi.IsBlocked and LobbyUi.IsBlocked()) then
+		if processed or not gui.Enabled then
+			return
+		end
+		if StageSelectUi.IsOpen() then
+			if input.KeyCode == Enum.KeyCode.K then
+				StageSelectUi.Close()
+			end
+			return
+		end
+		if LobbyUi.IsBlocked and LobbyUi.IsBlocked() then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.K then
@@ -340,6 +338,7 @@ function LobbyUi.Init(options)
 		if elapsed >= 0.15 then
 			elapsed = 0
 			LobbyUi.Refresh()
+			StageSelectUi.Refresh()
 		end
 	end)
 	LobbyUi.Refresh()
