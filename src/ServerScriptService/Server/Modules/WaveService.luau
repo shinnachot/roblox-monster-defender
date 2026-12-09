@@ -79,17 +79,28 @@ local function spawnPosition()
 end
 
 -- ลำดับการ spawn ของ wave: Boss ออกก่อน ที่เหลือสลับกัน
+-- แต่ละช่องคือ { Kind, Count } — monster ที่มี Pack (เช่น Dire Wolf) เกิดเป็นฝูงละ Pack[1]..Pack[2] ตัวในช่องเดียว
 local function buildQueue(waveDef, scale)
 	local bosses, others = {}, {}
 	for kind, count in waveDef do
 		local cfg = Config.Monsters[kind]
 		if cfg.Boss then
 			for _ = 1, count do
-				table.insert(bosses, kind)
+				table.insert(bosses, { Kind = kind, Count = 1 })
+			end
+		elseif cfg.Pack then
+			local left = math.max(1, math.ceil(count * scale))
+			while left > 0 do
+				local size = math.min(left, rng:NextInteger(cfg.Pack[1], cfg.Pack[2]))
+				if left - size > 0 and left - size < cfg.Pack[1] then
+					size = left -- เศษที่เล็กกว่าฝูงขั้นต่ำรวมเข้าฝูงนี้
+				end
+				table.insert(others, { Kind = kind, Count = size })
+				left -= size
 			end
 		else
 			for _ = 1, math.max(1, math.ceil(count * scale)) do
-				table.insert(others, kind)
+				table.insert(others, { Kind = kind, Count = 1 })
 			end
 		end
 	end
@@ -102,15 +113,24 @@ end
 
 local function runWave(waveDef, scale, options)
 	local queue = buildQueue(waveDef, scale)
-	local remainingToSpawn = #queue
+	local remainingToSpawn = 0
+	for _, entry in queue do
+		remainingToSpawn += entry.Count
+	end
 	workspace:SetAttribute("MonstersLeft", remainingToSpawn)
 
-	for _, kind in queue do
+	for _, entry in queue do
 		if lost() then
 			return
 		end
-		MonsterService.Spawn(kind, spawnPosition(), options)
-		remainingToSpawn -= 1
+		local center = spawnPosition()
+		for index = 1, entry.Count do
+			-- ฝูง: กระจายรอบจุดกลางห่างกัน ~4 studs
+			local angle = index / entry.Count * math.pi * 2
+			local offset = entry.Count > 1 and Vector3.new(math.cos(angle), 0, math.sin(angle)) * 4 or Vector3.zero
+			MonsterService.Spawn(entry.Kind, center + offset, options)
+		end
+		remainingToSpawn -= entry.Count
 		workspace:SetAttribute("MonstersLeft", remainingToSpawn + MonsterService.Count())
 		waitSeconds(Config.Waves.SpawnInterval)
 	end

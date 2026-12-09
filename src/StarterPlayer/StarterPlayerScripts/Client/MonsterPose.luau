@@ -1,4 +1,5 @@
 -- MonsterPose: ท่าเล็งของ monster ยิงไกล (Skeleton Archer ง้างธนู, Goblin Musketeer ประทับปืน)
+--   และท่าหอนของ Boss (Werewolf Alpha: เงยหน้า กางแขน) จาก attribute HowlUntil (เวลา server ที่หอนจบ)
 -- server ตั้ง attribute AimAt (Vector3) + AimKind ("Bow"/"Rifle") บนโมเดลระหว่างเล็ง
 -- client แต่ละเครื่องตั้งมุมข้อต่อแขน/คอเองทุกเฟรม (หลัง animation) — ผู้เล่นจึงเห็นว่ากำลังถูกเล็งและหลบทัน
 local RunService = game:GetService("RunService")
@@ -106,17 +107,40 @@ local function aimPose(rig, aimAt, kind)
 	pose(rig, "Neck", torso, CFrame.lookAt(Vector3.zero, aim))
 end
 
+-- หอน: เงยหน้าขึ้นฟ้า แขนกางลงข้างลำตัว
+local function howlPose(rig)
+	local torso = rig.UpperTorso.CFrame.Rotation
+	local look, right, up = torso.LookVector, torso.RightVector, Vector3.yAxis
+	pose(rig, "Neck", torso, CFrame.lookAt(Vector3.zero, (look * 0.35 + up).Unit))
+	for _, side in { { "Right", 1 }, { "Left", -1 } } do
+		local arm = limbRotation((right * side * 0.8 - up * 0.35 + look * 0.3).Unit, look)
+		pose(rig, side[1] .. "Shoulder", torso, arm)
+		pose(rig, side[1] .. "Elbow", arm, arm)
+	end
+end
+
 RunService.Stepped:Connect(function(_, dt)
+	local serverNow = workspace:GetServerTimeNow()
 	for _, model in folder:GetChildren() do
 		local aimAt = model:GetAttribute("AimAt")
-		local rig = (aimAt or rigs[model]) and getRig(model)
+		local howlUntil = model:GetAttribute("HowlUntil")
+		local howling = howlUntil ~= nil and howlUntil > serverNow
+		local active = aimAt ~= nil or howling
+		local rig = (active or rigs[model]) and getRig(model)
 		if rig then
-			rig.Weight += ((aimAt and 1 or 0) - rig.Weight) * math.min(1, dt * 12)
+			rig.Weight += ((active and 1 or 0) - rig.Weight) * math.min(1, dt * 12)
 			if aimAt then
 				rig.LastAim = aimAt
+				rig.Howl = false
+			elseif howling then
+				rig.Howl = true
 			end
-			if rig.Weight > 0.02 and rig.LastAim then
-				aimPose(rig, rig.LastAim, model:GetAttribute("AimKind"))
+			if rig.Weight > 0.02 then
+				if rig.Howl then
+					howlPose(rig)
+				elseif rig.LastAim then
+					aimPose(rig, rig.LastAim, model:GetAttribute("AimKind"))
+				end
 			end
 		end
 	end

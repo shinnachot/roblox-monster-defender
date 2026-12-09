@@ -1,7 +1,10 @@
 -- MonsterService: spawn, AI (กติกาเปลี่ยนเป้าหมาย GDD ข้อ 7), ดาเมจ, กระสุน, ของดรอป และการตายของ monster
 -- แบบของ monster กำหนดใน GameConfig.Monsters:
---   ประชิด (มี AttackRange), ยิงไกล (มี Ranged), Boss (Boss = true: ฟันกวาด + เรียกลูกน้อง)
+--   ประชิด (มี AttackRange), ยิงไกล (มี Ranged), Boss (Boss = true: ฟันกวาด + เรียกลูกน้อง + กระโดดตะครุบถ้ามี Pounce)
+--   ท่าโจมตีจัดด้วยโค้ด (AttackAnim.Pose): server ตั้ง attribute AttackAt = เวลา server ที่เริ่มท่า ให้ client จัดท่าเอง
+--   โมเดลสี่ขา (attribute Quadruped): ไม่มีคลิปอนิเมชัน — ท่าวิ่ง/งับอยู่ใน Client/QuadrupedPose, ตายแล้วล้มตะแคง
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
@@ -170,10 +173,11 @@ function MonsterService.Spawn(kind, position, options)
 		AimUntil = nil, -- monster ยิงไกล: เวลาที่จะลั่น
 		AimPlayer = nil,
 		NextSummon = os.clock() + (cfg.Summon and cfg.Summon.Interval * 0.5 or 0),
+		NextPounce = os.clock() + (cfg.Pounce and cfg.Pounce.Interval * 0.5 or 0),
 		Dead = false,
 		Walk = loadTrack(animator, "MonsterWalk", Enum.AnimationPriority.Movement, true),
 		Attack = cfg.AttackAnim and loadTrack(animator, cfg.AttackAnim.Name, Enum.AnimationPriority.Action, false),
-		Death = loadTrack(animator, cfg.DeathAnim.Name, Enum.AnimationPriority.Action4, false),
+		Death = cfg.DeathAnim and loadTrack(animator, cfg.DeathAnim.Name, Enum.AnimationPriority.Action4, false),
 	}
 
 	hum.Running:Connect(function(speed)
@@ -191,6 +195,7 @@ function MonsterService.Spawn(kind, position, options)
 
 	model:SetAttribute("MaxHP", maxHP) -- ไว้ตรวจความแข็งตามด่านตอนทดสอบ
 	if cfg.Boss then
+		workspace:SetAttribute("BossName", cfg.DisplayName or kind)
 		workspace:SetAttribute("BossMaxHP", maxHP)
 		workspace:SetAttribute("BossHP", maxHP)
 		Remotes.WorldSound:FireAllClients(cfg.AttackSound, position)
@@ -265,12 +270,16 @@ local function kill(m, killer)
 		m.Attack:Stop(0.1)
 	end
 	local seg = m.Cfg.DeathAnim
-	if m.Death then
+	if m.Death and seg then
 		m.Death:Play(0.1, 1, seg.Speed)
 		m.Death.TimePosition = seg.Start
 		task.delay((seg.Hold - seg.Start) / seg.Speed, function()
 			m.Death:AdjustSpeed(0)
 		end)
+	elseif m.Model:GetAttribute("Quadruped") then
+		-- สี่ขา: ล้มตะแคงลงพื้น
+		local rest = m.Root.CFrame * CFrame.new(0, -(m.Hum.HipHeight + m.Root.Size.Y / 2) * 0.55, 0) * CFrame.Angles(0, 0, math.rad(85))
+		TweenService:Create(m.Root, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = rest }):Play()
 	end
 	Remotes.WorldSound:FireAllClients(m.Cfg.DeathSound, m.Root.Position)
 	Debris:AddItem(m.Model, m.Cfg.Boss and 5 or 3)
@@ -281,6 +290,7 @@ local function kill(m, killer)
 	if m.Cfg.Boss then
 		workspace:SetAttribute("BossHP", nil)
 		workspace:SetAttribute("BossMaxHP", nil)
+		workspace:SetAttribute("BossName", nil)
 	end
 	local drop = m.Cfg.Drop
 	if drop and rng:NextNumber() < drop.Chance then
@@ -325,6 +335,7 @@ function MonsterService.ClearAll()
 	pickupFolder:ClearAllChildren()
 	workspace:SetAttribute("BossHP", nil)
 	workspace:SetAttribute("BossMaxHP", nil)
+	workspace:SetAttribute("BossName", nil)
 end
 
 ---------------------------------------------------------------- AI: ส่วนกลาง
@@ -428,6 +439,9 @@ local function meleeAttack(m, now, targetPlayer, targetPos, hitGate)
 	task.delay(lead, function()
 		if m.Dead then
 			return
+		end
+		if seg.Pose then
+			m.Model:SetAttribute("AttackAt", workspace:GetServerTimeNow()) -- client จัดท่าเอง
 		end
 		if m.Attack then
 			m.Attack:Play(0.1, 1, seg.Speed)
@@ -550,7 +564,7 @@ end
 
 local function updateMelee(m, now)
 	local targetRoot = validateTarget(m, Config.AI.LeashRange)
-	if not targetRoot then
+	if not targetRoot and not m.Cfg.IgnoreBlockers then
 		local blocker = findBlockingPlayer(m)
 		if blocker then
 			m.Target = blocker
@@ -565,6 +579,80 @@ local function updateMelee(m, now)
 end
 
 ---------------------------------------------------------------- AI: Boss
+
+-- กระโดดตะครุบ: จุดลง = ตำแหน่งผู้เล่นตอนเริ่มเตือน (ไม่ตามเป้า) ผู้เล่นจึงกลิ้งหนีออกจากวงได้
+local function pounceTarget(m)
+	local p = m.Cfg.Pounce
+	local pos = m.Root.Position
+	local best, bestScore
+	for _, player in Players:GetPlayers() do
+		local char, _, root = PlayerService.GetTargetParts(player)
+		if char and not MonsterNav.IsElevated(root.Position) and not GateService.Separates(pos, root.Position) then
+			local dist = flat(root.Position - pos).Magnitude
+			if dist >= p.MinRange and dist <= p.Range then
+				-- เป้าปัจจุบันก่อน ไม่งั้นคนที่ใกล้สุด
+				local score = (player == m.Target and 1000 or 0) - dist
+				if not bestScore or score > bestScore then
+					best, bestScore = root, score
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function tryPounce(m, now)
+	local p = m.Cfg.Pounce
+	local targetRoot = pounceTarget(m)
+	if not targetRoot then
+		m.NextPounce = now + 1 -- ยังไม่มีใครอยู่ในระยะ: ลองใหม่เร็ว ๆ
+		return false
+	end
+	m.NextPounce = now + p.Interval
+	m.BusyUntil = now + p.Telegraph + p.AirTime + p.Recover
+	local landing = Vector3.new(targetRoot.Position.X, m.Root.Position.Y, targetRoot.Position.Z)
+	stop(m)
+	face(m, landing)
+	Remotes.AttackTelegraph:FireAllClients(CFrame.lookAt(landing, landing + flat(landing - m.Root.Position)), p.Radius, 360, p.Telegraph + p.AirTime)
+	Remotes.WorldSound:FireAllClients(m.Cfg.AttackSound, m.Root.Position)
+
+	task.delay(p.Telegraph, function()
+		if m.Dead then
+			return
+		end
+		-- ลอยเป็นเส้นโค้งไปยังจุดลง (anchor ระหว่างลอย ไม่ให้ฟิสิกส์/ทางเดินดึงกลับ)
+		local start = m.Root.CFrame
+		local look = flat(landing - start.Position)
+		local rot = look.Magnitude > 0.1 and CFrame.lookAt(Vector3.zero, look) or start.Rotation
+		m.Root.Anchored = true
+		local t0 = os.clock()
+		while not m.Dead do
+			local t = math.min(1, (os.clock() - t0) / p.AirTime)
+			local pos = start.Position:Lerp(landing, t) + Vector3.new(0, p.Height * 4 * t * (1 - t), 0)
+			m.Root.CFrame = CFrame.new(pos) * rot
+			if t >= 1 then
+				break
+			end
+			RunService.Heartbeat:Wait()
+		end
+		if m.Dead then
+			return
+		end
+		m.Root.Anchored = false
+		Remotes.WorldSound:FireAllClients(m.Cfg.HitSound or "Slam", landing)
+		local damage = math.round(p.Damage * m.DamageScale)
+		for _, player in Players:GetPlayers() do
+			local char, _, root = PlayerService.GetTargetParts(player)
+			if char and flat(root.Position - landing).Magnitude <= p.Radius
+				and math.abs(root.Position.Y - landing.Y) <= Config.AI.MeleeHeightReach + 3
+			then
+				PlayerService.Damage(player, damage, landing)
+			end
+		end
+		m.NextAttack = math.max(m.NextAttack, os.clock() + p.Recover)
+	end)
+	return true
+end
 
 local function updateBoss(m, now)
 	local cfg = m.Cfg
@@ -585,19 +673,31 @@ local function updateBoss(m, now)
 	end
 	m.Target = best
 
-	-- เรียกลูกน้องเป็นระยะ
+	-- เรียกลูกน้องเป็นระยะ (HowlTime: ยืนหอนก่อน ระหว่างนั้นไม่โจมตี — client เงยหน้าจาก attribute HowlUntil)
 	local summon = cfg.Summon
 	if summon and now >= m.NextSummon then
 		m.NextSummon = now + summon.Interval
 		local scale = Config.Waves.PlayerScale[math.clamp(m.PlayerCount, 1, #Config.Waves.PlayerScale)]
 		local count = math.max(1, math.ceil(summon.Count * scale))
-		Remotes.WorldSound:FireAllClients(cfg.AttackSound, m.Root.Position)
+		Remotes.WorldSound:FireAllClients(summon.Sound or cfg.AttackSound, m.Root.Position)
+		if summon.HowlTime then
+			stop(m)
+			m.BusyUntil = now + summon.HowlTime
+			m.Model:SetAttribute("HowlUntil", workspace:GetServerTimeNow() + summon.HowlTime)
+		end
 		for index = 1, count do
 			local angle = (index / count) * math.pi * 2
 			local offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * 7
 			local pos = m.Root.Position + offset
 			MonsterService.Spawn(summon.Kind, Vector3.new(pos.X, 3.5, pos.Z), { Stage = m.Stage, PlayerCount = m.PlayerCount })
 		end
+		if summon.HowlTime then
+			return
+		end
+	end
+
+	if cfg.Pounce and now >= m.NextPounce and tryPounce(m, now) then
+		return
 	end
 
 	if best then

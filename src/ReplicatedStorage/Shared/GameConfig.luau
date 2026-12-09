@@ -269,6 +269,7 @@ Config.Monsters = {
 		Template = "Orc",
 		Scale = 2.1,
 		Boss = true,
+		DisplayName = "Orc Warlord",
 		HP = 1500,
 		StageHPScale = 0.25, -- +25% ต่อ stage
 		StageDamageScale = 0.15,
@@ -286,6 +287,49 @@ Config.Monsters = {
 		AttackSound = "BossRoar",
 		HitSound = "Slam",
 		DeathSound = "BossRoar",
+	},
+
+	-- Dire Wolf (ด่าน 2): วิ่งเร็ว มาเป็นฝูง พุ่งเข้าฐาน — ไม่หยุดตีคนที่ขวางทาง หันมาตีเฉพาะคนที่ตีมัน
+	-- โมเดลสี่ขา (rig เอง): ท่าวิ่ง/งับจัดด้วยโค้ดใน Client/QuadrupedPose, ล้มตะแคงตอนตาย
+	DireWolf = {
+		Template = "DireWolf",
+		Scale = 1,
+		HP = 40,
+		Damage = 8,
+		BaseDamage = 8,
+		WalkSpeed = 20,
+		AttackRange = 4,
+		AttackCooldown = 1.0,
+		Pack = { 3, 4 }, -- เกิดเป็นฝูงละ 3–4 ตัวใกล้กัน (นับรวมในจำนวนของ wave)
+		IgnoreBlockers = true, -- ไม่ใช้กติกา "ผู้เล่นขวางทางข้างหน้า" (AI.AggroFrontRange)
+		AttackAnim = { Pose = "Bite", Windup = 0.3, Strike = 0.12, Recover = 0.25, HitAt = 0.6 },
+		AttackSound = "WolfSnarl",
+		DeathSound = "WolfDeath",
+	},
+
+	-- Boss ด่าน 2: เร็วกว่า Warlord แต่ HP น้อยกว่า — ค่าพลังของตัวเอง ไม่คูณตามด่าน
+	-- ตะปบครึ่งวงหน้า + กระโดดตะครุบใส่ผู้เล่นบนพื้น (วงเตือนที่จุดลง) + หอนเรียก Dire Wolf
+	WerewolfAlpha = {
+		Template = "Werewolf",
+		Scale = 1.9,
+		Boss = true,
+		DisplayName = "Werewolf Alpha",
+		HP = 1200,
+		Damage = 25,
+		BaseDamage = 50,
+		WalkSpeed = 14,
+		AttackRange = 8,
+		AttackCooldown = 2.5,
+		-- เตือนรวม 0.6 วิ = ยืนโชว์วง 0.3 + ท่าง้างถึงจังหวะโดน 0.3
+		Sweep = { Radius = 10, ArcDegrees = 150, Telegraph = 0.3 },
+		-- กระโดดตะครุบ: เลือกผู้เล่นบนพื้นในระยะ MinRange..Range -> วงเตือนที่จุดลง Telegraph วิ -> ลอยไป AirTime วิ -> ดาเมจในวง
+		Pounce = { Interval = 10, Range = 50, MinRange = 12, Radius = 10, Telegraph = 1.0, AirTime = 0.45, Height = 14, Damage = 35, Recover = 0.6 },
+		Summon = { Interval = 20, Kind = "DireWolf", Count = 3, Sound = "WolfHowl", HowlTime = 1.4 },
+		AttackAnim = { Name = "SwordSlash2", Start = 0.4, Hit = 0.8, End = 1.2, Speed = 1.33 },
+		DeathAnim = { Name = "GoblinDeath", Start = 0.7, Hold = 2.3, Speed = 0.9 },
+		AttackSound = "WerewolfRoar",
+		HitSound = "Slam",
+		DeathSound = "WolfHowl",
 	},
 }
 
@@ -386,7 +430,8 @@ Config.Stages = {
 		Name = "Autumn Fields",
 		Color = Color3.fromRGB(225, 140, 60),
 		Arena = "Stage2",
-		Image = "rbxassetid://109900748293579", -- ภาพหน้าเลือกด่าน (ตอนนี้ = สนามด่าน 1 + แสงธีม; ถ่ายใหม่เมื่อสร้างฉากด่านนี้)
+		Image = "rbxassetid://122004687693137", -- ภาพหน้าเลือกด่าน
+		Ambience = "rbxassetid://5799870105", -- ลมพัดทุ่ง
 		Lighting = { ClockTime = 17.4, Brightness = 2.4, Ambient = Color3.fromRGB(95, 70, 55), OutdoorAmbient = Color3.fromRGB(120, 85, 60) },
 		Atmosphere = { Density = 0.35, Offset = 0.2, Haze = 1.2, Glare = 0.6, Color = Color3.fromRGB(240, 190, 140), Decay = Color3.fromRGB(150, 95, 70) },
 	},
@@ -440,12 +485,12 @@ Config.Waves = {
 			{ Goblin = 18, SkeletonArcher = 4 },
 			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 2 },
 		},
-		[2] = {
+		[2] = { -- Autumn Fields: Dire Wolf เริ่ม wave 2, บอส Werewolf Alpha
 			{ Goblin = 10, SkeletonArcher = 2 },
-			{ Goblin = 12, SkeletonArcher = 4 },
-			{ Goblin = 14, SkeletonArcher = 6 },
-			{ Goblin = 16, SkeletonArcher = 8 },
-			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4 },
+			{ Goblin = 12, SkeletonArcher = 3, DireWolf = 4 },
+			{ Goblin = 12, SkeletonArcher = 5, DireWolf = 6 },
+			{ Goblin = 14, SkeletonArcher = 6, DireWolf = 8 },
+			{ WerewolfAlpha = 1, Goblin = 6, SkeletonArcher = 3 },
 		},
 		[3] = {
 			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2 },

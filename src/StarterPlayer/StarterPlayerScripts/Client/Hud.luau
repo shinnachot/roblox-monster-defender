@@ -342,7 +342,7 @@ function Hud.Refresh()
 	bossBack.Visible = bossHP ~= nil and bossMax ~= nil
 	if bossBack.Visible then
 		bossFill.Size = UDim2.fromScale(math.clamp(bossHP / bossMax, 0, 1), 1)
-		bossLabel.Text = string.format("Orc Warlord %d / %d", bossHP, bossMax)
+		bossLabel.Text = string.format("%s %d / %d", workspace:GetAttribute("BossName") or "Boss", bossHP, bossMax)
 	end
 
 	local character = player.Character
