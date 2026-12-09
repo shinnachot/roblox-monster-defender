@@ -66,14 +66,44 @@ Config.Weapons = {
 		Combo = {
 			{ Pose = "Thrust", Windup = 0.12, Strike = 0.09, Recover = 0.16, HitAt = 0.7, Damage = 14 },
 			{ Pose = "HighThrust", Windup = 0.12, Strike = 0.09, Recover = 0.16, HitAt = 0.7, Damage = 14 },
-			{ Pose = "LungeThrust", Windup = 0.18, Strike = 0.12, Recover = 0.24, HitAt = 0.7, Damage = 24, Range = 14, Lunge = 4 },
+			{ Pose = "Thrust", Windup = 0.15, Strike = 0.1, Recover = 0.2, HitAt = 0.7, Damage = 18 },
 		},
 		Trail = { Base = 4.5, Tip = 6.1 }, -- เฉพาะหัวหอก
+		-- ท่ารอง (คลิกขวา / ปุ่ม Charge บนมือถือ): กดค้างชาร์จ ChargeTime วินาที แล้วปล่อยปุ่มเพื่อพุ่งแทง
+		--   ปล่อยก่อนเต็ม = ยกเลิก (ไม่เสียคูลดาวน์); เต็มแล้วถือค้างได้ไม่จำกัด
+		--   พุ่ง Distance studs ใน Duration วินาที ทะลุทุกตัวในแนวกว้าง Width (ครึ่งความกว้าง) ตัวละตัวครั้งเดียว
+		Special = {
+			Kind = "ChargeDash",
+			Label = "Charge", -- ข้อความปุ่มบนมือถือ
+			ChargeTime = 2,
+			WalkSpeed = 8, -- ระหว่างชาร์จ
+			Distance = 18,
+			Duration = 0.3,
+			Width = 3,
+			Reach = 4, -- ปลายหอกยื่นเลยจุดหยุด
+			Damage = 60,
+			Cooldown = 6,
+			Pose = "LungeThrust",
+		},
+	},
+	-- หน้าไม้: คลิกยิงทันที 1 ดอก (ไม่ต้องง้าง) แรงกว่าธนู วิถีราบกว่า แต่บรรจุใหม่ช้า — ใช้ลูกธนูชุดเดียวกับธนู
+	-- กดค้างคลิกขวา = เล็งซูม (เดินช้าลง); ถือประทับบ่าด้วยสองมือ (Client/CrossbowPose)
+	Crossbow = {
+		Kind = "Crossbow",
+		Hand = "Right",
+		UsesArrows = true,
+		Damage = 70,
+		ReloadTime = 1.8, -- วินาทีหลังยิงจนยิงนัดต่อไปได้
+		Speed = 230, -- studs/s
+		Gravity = 25,
+		MaxFlightTime = 5,
+		AimWalkSpeed = 10,
 	},
 	Bow = {
 		Slot = 2,
 		Kind = "Bow",
 		Hand = "Left",
+		UsesArrows = true,
 		-- ลูกธนูไม่ได้มากับธนู: ซื้อเป็นชุดใน loadout (Items.ExtraArrows)
 		ChargeTime = 1.0, -- วินาทีจนง้างสุด
 		MinCharge = 0.15, -- ง้างน้อยกว่านี้ = ยกเลิก ไม่เสียลูกธนู
@@ -185,9 +215,9 @@ Config.Items = {
 	ExtraArrows = { Name = "Arrows", Rank = "Bronze", Cost = 1, Kind = "Ammo", Repeatable = true, Arrows = 12, Order = 3, Model = "Arrow", Desc = "12 arrows per pack" },
 	Potion = { Name = "Healing Potion", Model = "HealingPotion", Rank = "Bronze", Cost = 2, Kind = "Consumable", Charges = 2, Heal = 50, Order = 5, Icon = "🧪", Desc = "2 bottles, +50 HP each (F key)", TouchDesc = "2 bottles, +50 HP each (tap the potion slot to drink)" },
 	Leather = { Name = "Leather Armor", Rank = "Bronze", Cost = 2, Kind = "Armor", Upgradable = true, Order = 6, Model = "LeatherArmor", Icon = "🦺", Desc = "Armor 25" },
-	Spear = { Name = "Spear", Model = "Spear", Rank = "Silver", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 7, Icon = "🔱", Desc = "Long-reach thrusts that pierce a line of enemies — 3rd hit lunges forward" },
+	Spear = { Name = "Spear", Model = "Spear", Rank = "Silver", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 7, Icon = "🔱", Desc = "Long-reach thrusts that pierce a line of enemies — hold right-click to charge a golden dash", TouchDesc = "Long-reach thrusts that pierce a line of enemies — hold Charge to charge a golden dash" },
 	Chain = { Name = "Chain Armor", Model = "ChainArmor", Rank = "Silver", Cost = 4, Kind = "Armor", Upgradable = true, Order = 8, Icon = "⛓️", Desc = "Armor 50" },
-	Crossbow = { Name = "Crossbow", Model = "Crossbow", Rank = "Gold", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 9, Icon = "🏹", Desc = "Strong but slow to fire", Available = false },
+	Crossbow = { Name = "Crossbow", Model = "Crossbow", Rank = "Gold", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 9, Icon = "🏹", Desc = "Click to fire a heavy bolt, slow reload — hold right-click to aim. Uses arrow packs", TouchDesc = "Tap Shoot to fire a heavy bolt, slow reload. Uses arrow packs" },
 	Hammer = { Name = "Warhammer", Model = "Warhammer", Rank = "Gold", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 10, Icon = "🔨", Desc = "Heavy smash", Available = false },
 	Musket = { Name = "Musket", Rank = "Platinum", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 11, Model = "Musket", Desc = "Sniper, 3s reload", Available = false },
 	Iron = { Name = "Iron Armor", Model = "IronArmor", Rank = "Platinum", Cost = 6, Kind = "Armor", Upgradable = true, Order = 12, Icon = "🛡️", Desc = "Armor 75" },
@@ -203,8 +233,12 @@ Config.Loadout = {
 }
 
 Config.Rewards = {
-	Win = { Parts = { 3, 5 }, ExpPerStage = 100 },
-	Lose = { Parts = { 1, 2 }, ExpPerStage = -40 },
+	-- EXP ต่อด่าน: ชนะ +10% (100 -> 110), แพ้โดนหักน้อยลง 10% (-40 -> -36) ให้ไต่ rank เร็วขึ้น
+	Win = { Parts = { 3, 5 }, ExpPerStage = 110 },
+	-- NoLossRanks: rank เริ่มต้นแพ้แล้วไม่เสีย EXP (ผู้เล่นใหม่ไม่ท้อ)
+	Lose = { Parts = { 1, 2 }, ExpPerStage = -36, NoLossRanks = { "Bronze", "Silver" } },
+	-- ชิ้นส่วนเพิ่ม 10% ทั้งแพ้และชนะ: จำนวนที่สุ่มได้ x1.1 แล้วปัดแบบสุ่ม (เฉลี่ยได้เพิ่ม 10% พอดี)
+	PartsBonus = 0.1,
 }
 
 Config.Upgrade = {
@@ -539,7 +573,7 @@ Config.Waves = {
 	StartDelay = 8,
 	BreakTime = 8,
 	SpawnInterval = 1.2,
-	ResultTime = 20, -- รวมเวลาเปิดหีบในด่าน (RewardUi) ก่อนกลับ Lobby
+	ResultTime = 30, -- เวลาสูงสุดหลังจบแมตช์: ปกติผู้เล่นกลับเองก่อน (ปุ่ม/นับถอยหลัง 5 วิบนหน้าหีบหลังเปิดเสร็จ)
 	-- จำนวนต่อ wave สำหรับทีม 3 คน (คูณ PlayerScale ตามจำนวนผู้เล่น; Boss มี 1 ตัวเสมอ)
 	-- wave 5 ของทุก stage มี Boss
 	Stages = {

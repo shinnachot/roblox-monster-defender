@@ -116,8 +116,8 @@ local function onMeleeSwing(player, comboIndex)
 	local st = PlayerService.GetState(player)
 	local weaponName = st and st.Equipped
 	local cfg = weaponName and Config.Weapons[weaponName]
-	if not cfg or cfg.Kind ~= "Melee" or st.Blocking or not PlayerService.GetCharacterParts(player) then
-		return -- ยกโล่อยู่ฟันไม่ได้
+	if not cfg or cfg.Kind ~= "Melee" or st.Blocking or st.ChargeStart or not PlayerService.GetCharacterParts(player) then
+		return -- ยกโล่/ชาร์จอยู่ฟันไม่ได้
 	end
 	local now = os.clock()
 	if now < st.NextSwing - SWING_TOLERANCE then
@@ -137,6 +137,107 @@ local function onMeleeSwing(player, comboIndex)
 	-- ให้ client อื่นเปิดแสงตามอาวุธของผู้เล่นคนนี้ ("ท่า:ลำดับ" — ลำดับทำให้ค่าเปลี่ยนทุกครั้งที่ฟัน)
 	player:SetAttribute("MeleeSwing", index .. ":" .. st.SwingCount)
 	task.delay(hitDelay, meleeHit, player, weaponName, seg)
+end
+
+---------------------------------------------------------------- ท่ารอง: ชาร์จพุ่งแทง (หอก)
+
+local CHARGE_TOLERANCE = 0.25 -- เผื่อ latency ตอนปล่อยปุ่ม
+
+local function specialCfg(st)
+	local cfg = st and st.Equipped and Config.Weapons[st.Equipped]
+	return cfg and cfg.Special
+end
+
+-- ทุกอย่างที่อยู่ในแนวพุ่ง: กล่องยาว length กว้าง ±width จาก origin ตามทิศ dir
+-- คืน { target, along } เรียงตามระยะ — ดาเมจเกิดตอนตัวผู้เล่นพุ่งไปถึง
+local function dashTargets(origin, dir, length, width)
+	local side = Vector3.new(-dir.Z, 0, dir.X)
+	local found = {}
+	local function check(target, pos, radius, isDummy)
+		local offset = pos - origin
+		if math.abs(offset.Y) > 8 then
+			return
+		end
+		local to = flat(offset)
+		local along = to:Dot(dir)
+		if along > -radius and along <= length + radius and math.abs(to:Dot(side)) <= width + radius then
+			table.insert(found, { Target = target, Along = math.max(along, 0), Dummy = isDummy })
+		end
+	end
+	for model, m in MonsterService.GetActive() do
+		check(model, m.Root.Position, m.Radius or 1, false)
+	end
+	for _, dummy in CollectionService:GetTagged("TrainingDummy") do
+		if dummy.PrimaryPart then
+			check(dummy, dummy.PrimaryPart.Position, dummy:GetAttribute("Radius") or 1, true)
+		end
+	end
+	return found
+end
+
+local function onSpecial(player, action, direction)
+	local st = PlayerService.GetState(player)
+	local special = specialCfg(st)
+	if not special or special.Kind ~= "ChargeDash" then
+		return
+	end
+	local now = os.clock()
+	if action == "Start" then
+		local _, _, root = PlayerService.GetCharacterParts(player)
+		if root and not st.Blocking and now >= (st.SpecialReadyAt or 0) - CHARGE_TOLERANCE then
+			st.ChargeStart = now
+		end
+	elseif action == "Cancel" then
+		st.ChargeStart = nil
+	elseif action == "Release" then
+		local start = st.ChargeStart
+		st.ChargeStart = nil
+		local char, _, root = PlayerService.GetCharacterParts(player)
+		if not start or not char or now - start < special.ChargeTime - CHARGE_TOLERANCE or not isUnitVector(direction) then
+			return
+		end
+		local dir = flat(direction)
+		if dir.Magnitude < 0.5 then
+			return
+		end
+		dir = dir.Unit
+		st.SpecialReadyAt = now + special.Cooldown
+		st.SwingCount = (st.SwingCount or 0) + 1
+		-- ให้ client อื่นเล่นท่าพุ่ง + แสงสีทองของผู้เล่นคนนี้
+		player:SetAttribute("SpecialDash", st.SwingCount)
+
+		-- ระยะพุ่งจริงหยุดที่กำแพง (เหมือนฝั่ง client)
+		local origin = root.Position
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { char, workspace:FindFirstChild("Monsters") }
+		local wall = workspace:Raycast(origin, dir * special.Distance, params)
+		local distance = wall and math.max(wall.Distance - 1.5, 0) or special.Distance
+		local weaponName = st.Equipped
+		local damage = math.round(special.Damage * PlayerService.DamageBonus(player, weaponName))
+		for _, hit in dashTargets(origin, dir, distance + special.Reach, special.Width) do
+			-- ดาเมจเกิดตอนพุ่งไปถึงตัวนั้น (ตัวละ 1 ครั้ง)
+			local delay = math.clamp(hit.Along / math.max(distance, 1), 0, 1) * special.Duration
+			task.delay(delay, function()
+				local target = hit.Target
+				if not target.Parent then
+					return
+				end
+				if hit.Dummy then
+					local body = target.PrimaryPart
+					if body then
+						hitDummy(player, target, damage, false, body.Position + Vector3.new(0, 3, 0), weaponName)
+					end
+					return
+				end
+				local head = target:FindFirstChild("Head")
+				local numberPos = (head and head.Position or target:GetPivot().Position) + Vector3.new(0, 1.5, 0)
+				if MonsterService.Damage(target, damage, player) then
+					Remotes.DamageDealt:FireClient(player, numberPos, damage, false, weaponName)
+				end
+			end)
+		end
+	end
 end
 
 ---------------------------------------------------------------- ธนู
@@ -177,7 +278,7 @@ local function applyArrowHit(player, shot, model, isHead, position)
 	local amount = math.round(shot.Damage * (isHead and Config.HeadshotMultiplier or 1))
 	local applied = MonsterService.Damage(model, amount, player)
 	if applied then
-		Remotes.DamageDealt:FireClient(player, position + Vector3.new(0, 1, 0), amount, isHead, "Bow")
+		Remotes.DamageDealt:FireClient(player, position + Vector3.new(0, 1, 0), amount, isHead, shot.Weapon)
 	end
 end
 
@@ -187,7 +288,6 @@ end
 
 local function simulateArrow(player, shot)
 	local origin, velocity = shot.Origin, shot.Velocity
-	local cfg = Config.Weapons.Bow
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local ignore = {}
@@ -198,9 +298,9 @@ local function simulateArrow(player, shot)
 	end
 	params.FilterDescendantsInstances = ignore
 
-	local gravity = Vector3.new(0, -cfg.Gravity, 0)
+	local gravity = Vector3.new(0, -shot.Gravity, 0)
 	local pos, vel, elapsed = origin, velocity, 0
-	while elapsed < cfg.MaxFlightTime do
+	while elapsed < shot.MaxFlightTime do
 		local dt = RunService.Heartbeat:Wait()
 		elapsed += dt
 		local step = vel * dt + 0.5 * gravity * dt * dt
@@ -215,7 +315,7 @@ local function simulateArrow(player, shot)
 					shot.Done = true
 					local isHead = result.Instance.Name == "Head"
 					local amount = math.round(shot.Damage * (isHead and Config.HeadshotMultiplier or 1))
-					hitDummy(player, dummy, amount, isHead, result.Position + Vector3.new(0, 1, 0), "Bow")
+					hitDummy(player, dummy, amount, isHead, result.Position + Vector3.new(0, 1, 0), shot.Weapon)
 				end
 			end
 			break
@@ -247,16 +347,15 @@ local function onArrowHit(player, shotId, model, isHead, hitPosition)
 	end
 
 	-- จุดที่โดนต้องอยู่บนวิถีจริงของลูกธนูดอกนี้
-	local cfg = Config.Weapons.Bow
 	local flatVelocity = flat(shot.Velocity)
 	if flatVelocity.Magnitude < 1 then
 		return
 	end
 	local t = flat(hitPosition - shot.Origin):Dot(flatVelocity.Unit) / flatVelocity.Magnitude
-	if t < 0 or t > cfg.MaxFlightTime then
+	if t < 0 or t > shot.MaxFlightTime then
 		return
 	end
-	local expected = shot.Origin + shot.Velocity * t + Vector3.new(0, -0.5 * cfg.Gravity * t * t, 0)
+	local expected = shot.Origin + shot.Velocity * t + Vector3.new(0, -0.5 * shot.Gravity * t * t, 0)
 	if (expected - hitPosition).Magnitude > HIT_PATH_TOLERANCE then
 		return
 	end
@@ -279,9 +378,46 @@ local function onArrowHit(player, shotId, model, isHead, hitPosition)
 	applyArrowHit(player, shot, model, isHead, hitPosition)
 end
 
+-- ปล่อยลูกธนู/ลูกหน้าไม้ 1 ดอก: ลงทะเบียน shot (ให้ client แจ้งโดนได้) แล้วจำลองวิถีฝั่ง server
+local function launchShot(player, weaponName, cfg, origin, velocity, damage, shotId)
+	local shot = {
+		Id = type(shotId) == "number" and shotId or -1, Weapon = weaponName, Origin = origin, Velocity = velocity,
+		Damage = damage, Gravity = cfg.Gravity, MaxFlightTime = cfg.MaxFlightTime, Done = false,
+	}
+	shots[player] = shots[player] or {}
+	shots[player][shot.Id] = shot
+	Remotes.ArrowFired:FireAllClients(player.UserId, origin, velocity, cfg.Gravity)
+	task.spawn(simulateArrow, player, shot)
+end
+
+-- หน้าไม้: ยิงทันที (ไม่ต้องง้าง) แล้วต้องรอบรรจุ ReloadTime ก่อนนัดต่อไป
+local function fireCrossbow(player, st, char, direction, shotId)
+	local cfg = Config.Weapons.Crossbow
+	local now = os.clock()
+	if now < (st.NextShot or 0) - SWING_TOLERANCE or not isUnitVector(direction) then
+		return
+	end
+	local arrows = player:GetAttribute("Arrows") or 0
+	local head = char:FindFirstChild("Head")
+	if arrows <= 0 or not head then
+		return
+	end
+	st.NextShot = now + cfg.ReloadTime
+	if PlayerService.InMatch(player) then
+		player:SetAttribute("Arrows", arrows - 1) -- ใน Lobby ยิงได้ไม่จำกัด
+	end
+	local damage = cfg.Damage * PlayerService.DamageBonus(player, "Crossbow")
+	launchShot(player, "Crossbow", cfg, head.Position + direction * 1.5, direction * cfg.Speed, damage, shotId)
+end
+
+-- Remote BowFire ใช้ทั้งธนู (ปล่อยหลังง้าง) และหน้าไม้ (ยิงทันที)
 local function onBowFire(player, direction, shotId)
 	local st = PlayerService.GetState(player)
 	local char = PlayerService.GetCharacterParts(player)
+	if st and char and st.Equipped == "Crossbow" then
+		fireCrossbow(player, st, char, direction, shotId)
+		return
+	end
 	if not st or not char or st.Equipped ~= "Bow" or not st.DrawStart then
 		return
 	end
@@ -310,15 +446,7 @@ local function onBowFire(player, direction, shotId)
 	-- ยิ่งง้างนานยิ่งแรงและบินไกล
 	local speed = cfg.MinSpeed + (cfg.MaxSpeed - cfg.MinSpeed) * charge
 	local damage = (cfg.MinDamage + (cfg.MaxDamage - cfg.MinDamage) * charge) * PlayerService.DamageBonus(player, "Bow")
-	local origin = head.Position + direction * 1.5
-	local velocity = direction * speed
-
-	local shot = { Id = type(shotId) == "number" and shotId or -1, Origin = origin, Velocity = velocity, Damage = damage, Done = false }
-	shots[player] = shots[player] or {}
-	shots[player][shot.Id] = shot
-
-	Remotes.ArrowFired:FireAllClients(player.UserId, origin, velocity, cfg.Gravity)
-	task.spawn(simulateArrow, player, shot)
+	launchShot(player, "Bow", cfg, head.Position + direction * 1.5, direction * speed, damage, shotId)
 end
 
 ---------------------------------------------------------------- กลิ้งหลบ
@@ -334,6 +462,7 @@ local function onRoll(player)
 	end
 	st.LastRoll = now
 	st.IFrameUntil = now + Config.Roll.IFrame
+	st.ChargeStart = nil -- กลิ้ง = ยกเลิกการชาร์จ
 	PlayerService.SetDrawStart(player, nil)
 	PlayerService.SetBlocking(player, false)
 end
@@ -353,6 +482,10 @@ function CombatService.Init()
 		shots[player] = nil
 	end)
 	Remotes.Roll.OnServerEvent:Connect(onRoll)
+	local special = Remotes:FindFirstChild("WeaponSpecial") or Instance.new("RemoteEvent")
+	special.Name = "WeaponSpecial"
+	special.Parent = Remotes
+	special.OnServerEvent:Connect(onSpecial)
 end
 
 return CombatService

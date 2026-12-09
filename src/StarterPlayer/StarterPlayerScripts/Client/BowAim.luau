@@ -105,6 +105,11 @@ end
 -- ทิศปล่อยลูกธนู: ยกมุมชดเชยแรงโน้มถ่วงให้ลูกธนูไปตกที่จุดเล็งกลางจอ
 -- ถ้าเป้าไกลเกินแรงง้าง จะยิงโค้ง 45 องศา (ไกลสุดเท่าที่แรงนั้นไปถึง)
 function BowAim.GetLaunchDirection(charge)
+	return BowAim.SolveLaunch(BowCfg.MinSpeed + (BowCfg.MaxSpeed - BowCfg.MinSpeed) * charge, BowCfg.Gravity)
+end
+
+-- ทิศยิงจากหัวให้กระสุนความเร็ว speed (แรงโน้มถ่วง gravity) ไปตกที่จุดเล็งกลางจอ — ใช้กับหน้าไม้ด้วย
+function BowAim.SolveLaunch(speed, gravity)
 	local look = camera.CFrame.LookVector
 	if not head then
 		return look
@@ -119,8 +124,6 @@ function BowAim.GetLaunchDirection(charge)
 	if not didHit or distance < 1 then
 		return offset.Unit
 	end
-	local speed = BowCfg.MinSpeed + (BowCfg.MaxSpeed - BowCfg.MinSpeed) * charge
-	local gravity = BowCfg.Gravity
 	local v2 = speed * speed
 	local discriminant = v2 * v2 - gravity * (gravity * distance * distance + 2 * offset.Y * v2)
 	if discriminant < 0 then

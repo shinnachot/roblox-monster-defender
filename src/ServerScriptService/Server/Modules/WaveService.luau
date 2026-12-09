@@ -27,6 +27,7 @@ local GateService = require(script.Parent.GateService)
 local ArenaService = require(script.Parent.ArenaService)
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
+local Remotes = game:GetService("ReplicatedStorage"):WaitForChild("Remotes")
 
 local WaveService = {}
 
@@ -141,6 +142,18 @@ local function runWave(waveDef, scale, options)
 	workspace:SetAttribute("MonstersLeft", MonsterService.Count())
 end
 
+-- กลับ Lobby ก่อนเวลา: ผู้เล่นกดปุ่มบนหน้าหีบ (หรือนับถอยหลังบนหน้าหีบจบ) → Remotes.ReturnToLobby
+-- earlyReturn(player, rewards) ตั้งตามโหมด server (ป้อมใน Lobby / server แมตช์)
+local earlyReturn = nil
+local earlyReturned = {} -- [Player] = true: ส่งกลับไปก่อนแล้ว (ไม่ต้องส่งซ้ำตอนจบ)
+
+local function returnRemote()
+	local remote = Remotes:FindFirstChild("ReturnToLobby") or Instance.new("RemoteEvent")
+	remote.Name = "ReturnToLobby"
+	remote.Parent = Remotes
+	return remote
+end
+
 -- คืนรางวัลของแต่ละคน { [tostring(userId)] = summary }
 local function runMatch(stage, participants)
 	local waves = Config.Waves.Stages[stage]
@@ -204,7 +217,31 @@ local function runMatch(stage, participants)
 	end
 	local rewards = ProgressionService.AwardAll(stage, won, remaining)
 	MonsterService.ClearAll()
-	task.wait(Config.Waves.ResultTime)
+	-- รอทุกคนกดกลับ Lobby เอง (ทยอยกลับได้ทีละคน) แต่ไม่เกิน ResultTime
+	table.clear(earlyReturned)
+	local conn = returnRemote().OnServerEvent:Connect(function(player)
+		if table.find(remaining, player) and not earlyReturned[player] then
+			earlyReturned[player] = true
+			if earlyReturn then
+				earlyReturn(player, rewards)
+			end
+		end
+	end)
+	local deadline = os.clock() + Config.Waves.ResultTime
+	while os.clock() < deadline do
+		local waiting = false
+		for _, player in remaining do
+			if player.Parent and not earlyReturned[player] then
+				waiting = true
+				break
+			end
+		end
+		if not waiting then
+			break
+		end
+		task.wait(0.2)
+	end
+	conn:Disconnect()
 	return rewards
 end
 
@@ -245,6 +282,10 @@ end
 function WaveService.StartLobby()
 	workspace:SetAttribute("StageCount", #Config.Waves.Stages)
 	setPhase("Lobby")
+	returnRemote()
+	earlyReturn = function(player)
+		PlayerService.LeaveMatch(player) -- ป้อมอยู่ใน place เดียวกับ Lobby: ย้ายกลับจุดเกิด Lobby ทันที
+	end
 	task.spawn(function()
 		while true do
 			while not localRequest do
@@ -299,6 +340,16 @@ end
 function WaveService.StartMatchServer()
 	workspace:SetAttribute("StageCount", #Config.Waves.Stages)
 	setPhase("Waiting")
+	returnRemote()
+	local matchInfo = nil
+	earlyReturn = function(player, rewards)
+		if ServerMode.IsDebugMatch() then
+			PlayerService.LeaveMatch(player)
+			return
+		end
+		returnData = { MatchId = game.JobId, Rewards = rewards, Parties = matchInfo and matchInfo.Parties }
+		sendToLobby({ player })
+	end
 
 	-- teleport กลับ Lobby ล้ม: ลองใหม่ 3 ครั้งแล้วค่อย kick
 	TeleportService.TeleportInitFailed:Connect(function(player, result, message)
@@ -313,6 +364,7 @@ function WaveService.StartMatchServer()
 
 	task.spawn(function()
 		local info = ServerMode.LoadMatchInfo()
+		matchInfo = info
 		local finished = false
 		local started = false
 		local expected = nil
@@ -405,7 +457,13 @@ function WaveService.StartMatchServer()
 		end
 		finished = true
 		returnData = { MatchId = game.JobId, Rewards = rewards, Parties = info.Parties }
-		sendToLobby(Players:GetPlayers())
+		local rest = {}
+		for _, player in Players:GetPlayers() do
+			if not earlyReturned[player] then -- คนที่กดกลับไปก่อนกำลัง teleport อยู่แล้ว
+				table.insert(rest, player)
+			end
+		end
+		sendToLobby(rest)
 	end)
 end
 
