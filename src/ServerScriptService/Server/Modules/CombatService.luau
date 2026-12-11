@@ -53,6 +53,14 @@ local function isUnitVector(v)
 	return typeof(v) == "Vector3" and v == v and math.abs(v.Magnitude - 1) < 0.01
 end
 
+-- ทำดาเมจ monster + ส่งตัวเลขให้คนตี; toAttacker = ทิศจาก monster ไปหาที่มาของการโจมตี (ใช้ตรวจโล่)
+local function strikeMonster(player, model, amount, toAttacker, isRanged, position, isHead, weaponName)
+	local dealt, blocked = MonsterService.ResolveHit(model, amount, toAttacker, isRanged)
+	if MonsterService.Damage(model, dealt, player) then
+		Remotes.DamageDealt:FireClient(player, position, dealt, isHead and not blocked, weaponName, blocked)
+	end
+end
+
 ---------------------------------------------------------------- อาวุธประชิด (ดาบ / หอก)
 
 -- เป้าที่ตำแหน่ง pos (รัศมีลำตัว radius) อยู่ในพื้นที่โจมตีของท่านี้ไหม
@@ -104,10 +112,7 @@ local function meleeHit(player, weaponName, seg)
 	for _, model in hits do
 		local head = model:FindFirstChild("Head")
 		local numberPos = (head and head.Position or model:GetPivot().Position) + Vector3.new(0, 1.5, 0)
-		local applied = MonsterService.Damage(model, damage, player)
-		if applied then
-			Remotes.DamageDealt:FireClient(player, numberPos, damage, false, weaponName)
-		end
+		strikeMonster(player, model, damage, origin - model:GetPivot().Position, false, numberPos, false, weaponName)
 	end
 end
 
@@ -232,9 +237,7 @@ local function onSpecial(player, action, direction)
 				end
 				local head = target:FindFirstChild("Head")
 				local numberPos = (head and head.Position or target:GetPivot().Position) + Vector3.new(0, 1.5, 0)
-				if MonsterService.Damage(target, damage, player) then
-					Remotes.DamageDealt:FireClient(player, numberPos, damage, false, weaponName)
-				end
+				strikeMonster(player, target, damage, -dir, false, numberPos, false, weaponName)
 			end)
 		end
 	end
@@ -276,10 +279,7 @@ local function applyArrowHit(player, shot, model, isHead, position)
 	end
 	shot.Done = true
 	local amount = math.round(shot.Damage * (isHead and Config.HeadshotMultiplier or 1))
-	local applied = MonsterService.Damage(model, amount, player)
-	if applied then
-		Remotes.DamageDealt:FireClient(player, position + Vector3.new(0, 1, 0), amount, isHead, shot.Weapon)
-	end
+	strikeMonster(player, model, amount, -shot.Velocity, true, position + Vector3.new(0, 1, 0), isHead, shot.Weapon)
 end
 
 local function isHeadPart(part)

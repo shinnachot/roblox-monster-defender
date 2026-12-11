@@ -1,6 +1,7 @@
 -- MonsterPose: ท่าเล็งของ monster ยิงไกล (Skeleton Archer ง้างธนู, Goblin Musketeer ประทับปืน)
 --   และท่าหอนของ Boss (Werewolf Alpha: เงยหน้า กางแขน) จาก attribute HowlUntil (เวลา server ที่หอนจบ)
 --   และท่าฮีลของ Bog Shaman (ชูไม้เท้าขึ้นฟ้า) จาก attribute HealAt (เวลา server ที่เริ่มฮีล) นาน CAST_TIME
+--   และท่าถือโล่ของ Frost Shieldbearer (แขนซ้ายยื่นไปจับโล่หน้าลำตัว) ตลอดที่มี attribute ShieldArc
 -- server ตั้ง attribute AimAt (Vector3) + AimKind ("Bow"/"Rifle") บนโมเดลระหว่างเล็ง
 -- client แต่ละเครื่องตั้งมุมข้อต่อแขน/คอเองทุกเฟรม (หลัง animation) — ผู้เล่นจึงเห็นว่ากำลังถูกเล็งและหลบทัน
 local RunService = game:GetService("RunService")
@@ -135,9 +136,28 @@ local function castPose(rig)
 	pose(rig, "Neck", torso, CFrame.lookAt(Vector3.zero, (look + up * 0.45).Unit))
 end
 
+-- ถือโล่: ต้นแขนซ้ายเฉียงลงหน้า ท่อนแขนยื่นไปหลังโล่ (โล่เชื่อมกับลำตัวในโมเดล)
+local function shieldPose(rig)
+	local torso = rig.UpperTorso.CFrame.Rotation
+	local look, right, up = torso.LookVector, torso.RightVector, torso.UpVector
+	local upperArm = limbRotation((look * 0.55 - up * 0.8 + right * 0.05).Unit, look)
+	local foreArm = limbRotation((look * 0.9 + right * 0.35 + up * 0.15).Unit, up)
+	pose(rig, "LeftShoulder", torso, upperArm)
+	pose(rig, "LeftElbow", upperArm, foreArm)
+	pose(rig, "LeftWrist", foreArm, foreArm)
+end
+
 RunService.Stepped:Connect(function(_, dt)
 	local serverNow = workspace:GetServerTimeNow()
 	for _, model in folder:GetChildren() do
+		if model:GetAttribute("ShieldArc") then
+			local rig = getRig(model)
+			if rig then
+				rig.Weight = 1
+				shieldPose(rig)
+			end
+			continue
+		end
 		local aimAt = model:GetAttribute("AimAt")
 		local howlUntil = model:GetAttribute("HowlUntil")
 		local howling = howlUntil ~= nil and howlUntil > serverNow

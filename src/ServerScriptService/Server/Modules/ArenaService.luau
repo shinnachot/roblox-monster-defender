@@ -56,6 +56,7 @@ function ArenaService.Load(stage)
 	applyProps(Lighting, cfg.Lighting)
 	applyProps(Lighting:FindFirstChildOfClass("Atmosphere"), cfg.Atmosphere)
 	workspace:SetAttribute("Ambience", cfg.Ambience)
+	workspace:SetAttribute("Weather", cfg.Weather) -- Client/Weather
 	workspace:SetAttribute("ArenaStage", stage)
 end
 

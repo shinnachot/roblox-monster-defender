@@ -29,6 +29,8 @@ local RewardUi = require(script:WaitForChild("RewardUi"))
 local StageSelectUi = require(script:WaitForChild("StageSelectUi"))
 require(script:WaitForChild("MonsterPose")) -- ท่าเล็งของ monster ยิงไกล + ท่าหอนของบอส (ทำงานเอง)
 require(script:WaitForChild("QuadrupedPose")) -- ท่าวิ่ง/งับของ monster สี่ขา (ทำงานเอง)
+require(script:WaitForChild("BlockFx")) -- ประกาย/เสียงตอน monster ใช้โล่กัน (ทำงานเอง)
+require(script:WaitForChild("Weather")) -- หิมะตกตามด่าน (ทำงานเอง)
 require(script:WaitForChild("HealFx")) -- ภาพตอน Bog Shaman ฮีล (ทำงานเอง)
 require(script:WaitForChild("CrossbowPose")) -- ท่าถือหน้าไม้ประทับบ่า (ทำงานเอง)
 require(script:WaitForChild("RankBadges")) -- ป้าย rank เหนือหัวผู้เล่น (ทำงานเอง)
@@ -676,7 +678,12 @@ end)
 
 ---------------------------------------------------------------- ผลจาก server
 
-Remotes.DamageDealt.OnClientEvent:Connect(function(position, amount, isHead, kind)
+Remotes.DamageDealt.OnClientEvent:Connect(function(position, amount, isHead, kind, blocked)
+	if blocked then
+		-- โล่กันได้: ขึ้น BLOCK แทนตัวเลข (อาวุธประชิดยังเข้าเล็กน้อย) — เสียงอยู่ใน BlockFx
+		DamageNumbers.Show(position, amount, false, Color3.fromRGB(150, 225, 255), amount > 0 and "BLOCK " .. amount or "BLOCK")
+		return
+	end
 	DamageNumbers.Show(position, amount, isHead)
 	-- เสียงโดนเล่นตอนดาเมจเกิดจริง; โดนหัวดังและเด่นเป็นพิเศษ
 	if isHead then

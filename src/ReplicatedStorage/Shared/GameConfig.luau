@@ -405,6 +405,33 @@ Config.Monsters = {
 		DeathSound = "ShamanDeath",
 	},
 
+	-- ด่าน 4: ตัวถือโล่ กันด้านหน้า (ลูกธนูไม่เข้า ดาบเข้า 20%) ต้องอ้อมไปตีข้าง/หลัง
+	-- หันโล่เข้าหาเป้าตลอด แต่หมุนตัวช้า (TurnSpeed) ผู้เล่นจึงวิ่งอ้อมได้ทัน — ตีได้เฉพาะคนที่อยู่ด้านหน้า
+	FrostShieldbearer = {
+		Template = "FrostGuard", -- โล่และหมวกติดมากับโมเดล
+		Scale = 1.2,
+		DisplayName = "Frost Shieldbearer",
+		HP = 180,
+		Damage = 18,
+		BaseDamage = 20,
+		WalkSpeed = 8,
+		AttackRange = 6,
+		AttackCooldown = 2.0,
+		Weapon = { Model = "Warhammer", Hand = "Right", Scale = 0.75 },
+		Shield = {
+			Arc = 120, -- มุมด้านหน้าที่กันได้ (องศา)
+			RangedBlock = 1, -- ลูกธนู/ลูกหน้าไม้: กันหมด
+			MeleeBlock = 0.8, -- อาวุธประชิด: กัน 80%
+			TurnSpeed = 90, -- องศาต่อวินาที
+			AttackArc = 100, -- เป้าต้องอยู่ในมุมหน้านี้ถึงจะเริ่มตี/ตีโดน
+		},
+		AttackAnim = { Name = "SwordSlash3", Start = 0.5, Hit = 1.25, End = 1.8, Speed = 1.2 },
+		DeathAnim = { Name = "GoblinDeath", Start = 0.7, Hold = 2.3, Speed = 1.3 },
+		AttackSound = "FrostGuardAttack",
+		HitSound = "Slam",
+		DeathSound = "FrostGuardDeath",
+	},
+
 	-- Boss ด่าน 2: เร็วกว่า Warlord แต่ HP น้อยกว่า — ค่าพลังของตัวเอง ไม่คูณตามด่าน
 	-- ตะปบครึ่งวงหน้า + กระโดดตะครุบใส่ผู้เล่นบนพื้น (วงเตือนที่จุดลง) + หอนเรียก Dire Wolf
 	WerewolfAlpha = {
@@ -430,6 +457,16 @@ Config.Monsters = {
 		DeathSound = "WolfHowl",
 	},
 }
+
+-- โล่ของ monster กันการโจมตีนี้ไหม: look = ทิศที่ monster หัน, toAttacker = ทิศจาก monster ไปหาที่มาของการโจมตี
+-- ใช้ทั้ง server (คิดดาเมจ) และ client (ลูกธนูเด้งออกแทนการปักค้าง)
+function Config.ShieldBlocks(look, toAttacker, arcDegrees)
+	local a, b = Vector3.new(look.X, 0, look.Z), Vector3.new(toAttacker.X, 0, toAttacker.Z)
+	if a.Magnitude < 1e-3 or b.Magnitude < 1e-3 then
+		return false
+	end
+	return a.Unit:Dot(b.Unit) >= math.cos(math.rad(arcDegrees / 2))
+end
 
 -- ล้ม & ชุบ (GDD ข้อ 8)
 Config.Downed = {
@@ -515,6 +552,7 @@ Config.Party = {
 -- Arena = ชื่อโมเดลใน ServerStorage.Arenas — ยังไม่มีโมเดลของด่านนั้นจะใช้ Stage1 แทน
 -- Lighting = ค่าของ Lighting, Atmosphere = ค่าของ Lighting.Atmosphere (ตั้งตอนเริ่มแมตช์, กลับเป็นด่าน 1 ตอนกลับ Lobby)
 -- Ambience = SoundId เสียงบรรยากาศวนตลอดแมตช์ (nil = ไม่มี)
+-- Weather = สภาพอากาศที่ client แสดง ("Snow" หรือ nil)
 Config.Stages = {
 	[1] = {
 		Name = "Borderwood",
@@ -547,7 +585,9 @@ Config.Stages = {
 		Name = "Frostpass",
 		Color = Color3.fromRGB(140, 200, 240),
 		Arena = "Stage4",
-		Image = "rbxassetid://74762367238104", -- ภาพหน้าเลือกด่าน (ตอนนี้ = สนามด่าน 1 + แสงธีม; ถ่ายใหม่เมื่อสร้างฉากด่านนี้)
+		Image = "rbxassetid://122998892274841", -- ภาพหน้าเลือกด่าน
+		Ambience = "rbxassetid://9114057128", -- ลมหนาวพัดหวีด
+		Weather = "Snow", -- หิมะตกรอบกล้อง (Client/Weather)
 		Lighting = { ClockTime = 12.5, Brightness = 3.2, Ambient = Color3.fromRGB(95, 110, 130), OutdoorAmbient = Color3.fromRGB(130, 145, 165) },
 		Atmosphere = { Density = 0.38, Offset = 0.15, Haze = 1.5, Glare = 0.3, Color = Color3.fromRGB(215, 230, 245), Decay = Color3.fromRGB(150, 170, 200) },
 	},
@@ -598,12 +638,12 @@ Config.Waves = {
 			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 4, DireWolf = 6, BogShaman = 3 },
 			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2, BogShaman = 2 },
 		},
-		[4] = {
-			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 2 },
-			{ Goblin = 12, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 4 },
-			{ Goblin = 12, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 4 },
-			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 6 },
-			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 4 },
+		[4] = { -- Frostpass: Musketeer/Wolf/Shaman ผสมตั้งแต่ wave 1, Frost Shieldbearer เริ่ม wave 2
+			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 2, DireWolf = 4, BogShaman = 1 },
+			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 3, DireWolf = 4, BogShaman = 1, FrostShieldbearer = 2 },
+			{ Goblin = 12, SkeletonArcher = 5, OrcBrute = 3, GoblinMusketeer = 4, DireWolf = 6, BogShaman = 2, FrostShieldbearer = 3 },
+			{ Goblin = 12, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 5, DireWolf = 6, BogShaman = 2, FrostShieldbearer = 4 },
+			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 3, BogShaman = 2, FrostShieldbearer = 3 },
 		},
 		[5] = {
 			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 2, GoblinMusketeer = 4 },
