@@ -432,14 +432,14 @@ Config.Monsters = {
 		DeathSound = "FrostGuardDeath",
 	},
 
-	-- Boss ด่าน 2: เร็วกว่า Warlord แต่ HP น้อยกว่า — ค่าพลังของตัวเอง ไม่คูณตามด่าน
+	-- Boss ด่าน 2: เร็วกว่า Warlord, HP เท่า Warlord ด่าน 1 — ค่าพลังของตัวเอง ไม่คูณตามด่าน
 	-- ตะปบครึ่งวงหน้า + กระโดดตะครุบใส่ผู้เล่นบนพื้น (วงเตือนที่จุดลง) + หอนเรียก Dire Wolf
 	WerewolfAlpha = {
 		Template = "Werewolf",
 		Scale = 1.9,
 		Boss = true,
 		DisplayName = "Werewolf Alpha",
-		HP = 1200,
+		HP = 1500,
 		Damage = 25,
 		BaseDamage = 50,
 		WalkSpeed = 14,
@@ -486,7 +486,7 @@ Config.Monsters = {
 		Scale = 1.45,
 		Boss = true,
 		DisplayName = "Magma Golem",
-		HP = 2400,
+		HP = 3000,
 		Damage = 35,
 		BaseDamage = 80,
 		WalkSpeed = 7,
@@ -680,11 +680,11 @@ Config.Waves = {
 			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 2 },
 		},
 		[2] = { -- Autumn Fields: Dire Wolf เริ่ม wave 2, บอส Werewolf Alpha
-			{ Goblin = 10, SkeletonArcher = 2 },
-			{ Goblin = 12, SkeletonArcher = 3, DireWolf = 4 },
-			{ Goblin = 12, SkeletonArcher = 5, DireWolf = 6 },
-			{ Goblin = 14, SkeletonArcher = 6, DireWolf = 8 },
-			{ WerewolfAlpha = 1, Goblin = 6, SkeletonArcher = 3 },
+			{ Goblin = 10, SkeletonArcher = 3 },
+			{ Goblin = 13, SkeletonArcher = 4, DireWolf = 6 },
+			{ Goblin = 14, SkeletonArcher = 5, DireWolf = 8 },
+			{ Goblin = 16, SkeletonArcher = 7, DireWolf = 10 },
+			{ WerewolfAlpha = 1, Goblin = 8, SkeletonArcher = 4, DireWolf = 4 },
 		},
 		[3] = { -- Mistbog: Dire Wolf ผสมตั้งแต่ wave 1, Bog Shaman เริ่ม wave 2
 			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2, DireWolf = 4 },
@@ -701,11 +701,11 @@ Config.Waves = {
 			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 3, BogShaman = 2, FrostShieldbearer = 3 },
 		},
 		[5] = { -- Ember Caldera: ทุกชนิดตั้งแต่ wave 1, Ember Imp เริ่ม wave 2, บอส Magma Golem (เฟส 2 เรียก Imp เพิ่ม)
-			{ Goblin = 12, SkeletonArcher = 5, OrcBrute = 2, GoblinMusketeer = 3, DireWolf = 6, BogShaman = 1, FrostShieldbearer = 2 },
-			{ Goblin = 12, SkeletonArcher = 5, OrcBrute = 3, GoblinMusketeer = 4, DireWolf = 6, BogShaman = 2, FrostShieldbearer = 3, EmberImp = 3 },
-			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 3, GoblinMusketeer = 4, DireWolf = 8, BogShaman = 2, FrostShieldbearer = 3, EmberImp = 5 },
-			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 5, DireWolf = 8, BogShaman = 3, FrostShieldbearer = 4, EmberImp = 6 },
-			{ MagmaGolem = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 4, BogShaman = 2, FrostShieldbearer = 3, EmberImp = 3 },
+			{ Goblin = 11, SkeletonArcher = 5, OrcBrute = 3, GoblinMusketeer = 3, DireWolf = 6, BogShaman = 1, FrostShieldbearer = 2 },
+			{ Goblin = 11, SkeletonArcher = 5, OrcBrute = 4, GoblinMusketeer = 4, DireWolf = 6, BogShaman = 2, FrostShieldbearer = 3, EmberImp = 3 },
+			{ Goblin = 11, SkeletonArcher = 6, OrcBrute = 5, GoblinMusketeer = 4, DireWolf = 8, BogShaman = 2, FrostShieldbearer = 4, EmberImp = 5 },
+			{ Goblin = 11, SkeletonArcher = 6, OrcBrute = 6, GoblinMusketeer = 5, DireWolf = 8, BogShaman = 3, FrostShieldbearer = 5, EmberImp = 6 },
+			{ MagmaGolem = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 3, GoblinMusketeer = 4, BogShaman = 2, FrostShieldbearer = 4, EmberImp = 3 },
 		},
 	},
 }
