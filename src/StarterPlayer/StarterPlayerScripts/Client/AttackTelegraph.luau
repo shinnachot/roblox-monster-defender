@@ -1,6 +1,7 @@
 -- AttackTelegraph: วาดพื้นที่โจมตีสีแดงบนพื้นก่อนท่าฟันกวาดของ Boss จะโดน (ทำงานเอง)
 --   พื้นแดงจาง = รัศมี/มุมที่โดนจริง, สีแดงเข้มค่อยๆ ขยายจากตัว Boss จนเต็มวง = จังหวะที่ดาเมจลง
 --   รูปทรงตรงกับการคิดดาเมจใน MonsterService.meleeAttack (วงกวาด + วงกลมเล็กรัศมี 3 รอบตัว)
+--   ShowLine = สี่เหลี่ยมยาว (เส้นไฟของ Magma Golem); ทั้งสองแบบคืนฟังก์ชันยกเลิก (เช่น Ember Imp ถูกฆ่าก่อนระเบิด)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -87,28 +88,14 @@ local function groundY(position)
 	return hit and hit.Position.Y or position.Y - 3
 end
 
-function AttackTelegraph.Show(rootCFrame, radius, arcDeg, duration)
-	local look = rootCFrame.LookVector * Vector3.new(1, 0, 1)
-	if look.Magnitude < 0.01 then
-		return
-	end
-	look = look.Unit
-	local pos = rootCFrame.Position
-	local center = Vector3.new(pos.X, groundY(pos) + 0.08, pos.Z)
-
-	local model = Instance.new("Model")
-	model.Name = "AttackTelegraph"
-	local area = newSector(model, 0.75, arcDeg)
-	local fill = newSector(model, 0.35, arcDeg)
-	area(center, look, radius)
-	fill(center + Vector3.new(0, 0.02, 0), look, 0.1)
+-- เรียก setFill(0..1) ทุกเฟรมจนครบ duration แล้ววาบจางหาย; คืนฟังก์ชันยกเลิก
+local function run(model, duration, setFill)
 	model.Parent = workspace
-
 	local started = os.clock()
 	local conn
 	conn = RunService.RenderStepped:Connect(function()
 		local t = math.clamp((os.clock() - started) / duration, 0, 1)
-		fill(center + Vector3.new(0, 0.02, 0), look, math.max(0.1, radius * t))
+		setFill(t)
 		if t >= 1 then
 			conn:Disconnect()
 			-- จังหวะโดน: สว่างวาบแล้วจางหาย
@@ -125,8 +112,54 @@ function AttackTelegraph.Show(rootCFrame, radius, arcDeg, duration)
 			end)
 		end
 	end)
+	return function()
+		conn:Disconnect()
+		model:Destroy()
+	end
+end
+
+function AttackTelegraph.Show(rootCFrame, radius, arcDeg, duration)
+	local look = rootCFrame.LookVector * Vector3.new(1, 0, 1)
+	if look.Magnitude < 0.01 then
+		return
+	end
+	look = look.Unit
+	local pos = rootCFrame.Position
+	local center = Vector3.new(pos.X, groundY(pos) + 0.08, pos.Z)
+
+	local model = Instance.new("Model")
+	model.Name = "AttackTelegraph"
+	local area = newSector(model, 0.75, arcDeg)
+	local fill = newSector(model, 0.35, arcDeg)
+	area(center, look, radius)
+	fill(center + Vector3.new(0, 0.02, 0), look, 0.1)
+	return run(model, duration, function(t)
+		fill(center + Vector3.new(0, 0.02, 0), look, math.max(0.1, radius * t))
+	end)
+end
+
+-- สี่เหลี่ยมยาวจาก startCFrame ไปข้างหน้า length กว้าง width; สีเข้มวิ่งจากต้นไปปลาย
+function AttackTelegraph.ShowLine(startCFrame, length, width, duration)
+	local pos = startCFrame.Position
+	local look = (startCFrame.LookVector * Vector3.new(1, 0, 1)).Unit
+	local ground = Vector3.new(pos.X, groundY(pos) + 0.08, pos.Z)
+	local cf = CFrame.lookAt(ground, ground + look)
+	local model = Instance.new("Model")
+	model.Name = "AttackTelegraph"
+	local area = newPart("Part", model, 0.75)
+	area.Size = Vector3.new(width, THICK, length)
+	area.CFrame = cf * CFrame.new(0, 0, -length / 2)
+	local fill = newPart("Part", model, 0.35)
+	return run(model, duration, function(t)
+		local l = math.max(0.1, length * t)
+		fill.Size = Vector3.new(width, THICK, l)
+		fill.CFrame = cf * CFrame.new(0, 0.02, -l / 2)
+	end)
 end
 
 Remotes:WaitForChild("AttackTelegraph").OnClientEvent:Connect(AttackTelegraph.Show)
+task.spawn(function()
+	Remotes:WaitForChild("LineTelegraph").OnClientEvent:Connect(AttackTelegraph.ShowLine)
+end)
 
 return AttackTelegraph

@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("GameConfig"))
@@ -39,8 +40,8 @@ local REASON_TEXT = {
 	Duplicate = "Can't equip this item twice",
 	Locked = "Contains a locked item",
 	Unavailable = "Contains an item that isn't available yet",
-	NeedsBow = "Arrows require a bow",
-	NoArrows = "A bow needs at least 1 arrow pack",
+	NeedsBow = "Arrows require a bow or crossbow",
+	NoArrows = "A bow or crossbow needs at least 1 arrow pack",
 	InMatch = "Loadout can only be changed in the Lobby",
 	NotEnoughParts = "Not enough parts",
 	MaxLevel = "Already max level",
@@ -217,6 +218,11 @@ local function changed()
 	end)
 end
 
+-- ใส่ธนู/หน้าไม้ชิ้นแรก (ยังไม่มีลูกธนูใน draft) ต้องเผื่อแต้มลูกธนู 1 ชุด
+local function needsArrowPack(id)
+	return Progression.UsesArrows(id) and not table.find(draft, ARROWS)
+end
+
 local function addItem(id)
 	local item = Config.Items[id]
 	if not item or isLocked(id) then
@@ -225,7 +231,7 @@ local function addItem(id)
 	local points = Config.Loadout.Points
 	local used = Progression.LoadoutCost(draft)
 	if item.Kind == "Ammo" then
-		if not table.find(draft, "Bow") then
+		if not Progression.HasArrowWeapon(draft) then
 			return
 		end
 		if used + item.Cost > points then
@@ -249,7 +255,7 @@ local function addItem(id)
 			end
 		end
 	end
-	local need = item.Cost + (id == "Bow" and Config.Items[ARROWS].Cost or 0)
+	local need = item.Cost + (needsArrowPack(id) and Config.Items[ARROWS].Cost or 0)
 	local free = points - used + (replaced and Config.Items[replaced].Cost or 0)
 	if need > free then
 		setMessage(string.format("Not enough points — need %d more", need - free), true)
@@ -264,9 +270,10 @@ local function addItem(id)
 	if replaced then
 		table.remove(draft, table.find(draft, replaced))
 	end
+	local addArrows = needsArrowPack(id)
 	table.insert(draft, id)
-	if id == "Bow" then
-		table.insert(draft, ARROWS) -- ธนูมาพร้อมลูกธนู 1 ชุด
+	if addArrows then
+		table.insert(draft, ARROWS) -- ธนู/หน้าไม้ชิ้นแรกมาพร้อมลูกธนู 1 ชุด
 	end
 	changed()
 end
@@ -281,9 +288,13 @@ local function removeItem(id)
 		end
 		return
 	end
-	for i = #draft, 1, -1 do
-		if draft[i] == id or (id == "Bow" and draft[i] == ARROWS) then
-			table.remove(draft, i)
+	table.remove(draft, table.find(draft, id))
+	if not Progression.HasArrowWeapon(draft) then
+		-- ไม่เหลืออาวุธที่ใช้ลูกธนู: เอาลูกธนูออกทั้งหมด
+		for i = #draft, 1, -1 do
+			if draft[i] == ARROWS then
+				table.remove(draft, i)
+			end
 		end
 	end
 	changed()
@@ -460,7 +471,7 @@ local function refreshSlots()
 	for index = #weapons + 1, Config.Loadout.MaxWeapons do
 		emptyRow(index == #weapons + 1 and (compact and "Tap to pick a weapon from the Armory" or "Pick a weapon on the right") or "Empty", nextOrder(), index == #weapons + 1, "Weapon")
 	end
-	if table.find(draft, "Bow") then
+	if Progression.HasArrowWeapon(draft) then
 		arrowRow(nextOrder())
 	end
 	if armor then
@@ -526,7 +537,7 @@ local function refreshCards()
 		card.Stroke.Color = id == selectedId and Color3.new(1, 1, 1) or BLUE
 
 		-- ข้อความล่างการ์ด
-		local need = item.Cost + (id == "Bow" and Config.Items[ARROWS].Cost or 0)
+		local need = item.Cost + (needsArrowPack(id) and Config.Items[ARROWS].Cost or 0)
 		if item.Kind == "Armor" then
 			for _, other in draft do
 				if Config.Items[other].Kind == "Armor" then
@@ -589,6 +600,11 @@ local function statsFor(id, level)
 		speedScore, speedText = perSecond / 3, string.format("%.1f hits/s", perSecond)
 		range = w.Range
 		slowWalk, slowText = w.Shield and w.Shield.WalkSpeed, "Blocking"
+	elseif w.Kind == "Crossbow" then
+		minDamage, maxDamage = w.Damage, w.Damage
+		speedScore, speedText = 1 / w.ReloadTime / 3, string.format("Reload %.1fs", w.ReloadTime)
+		range = w.Speed ^ 2 / w.Gravity
+		slowWalk, slowText = w.AimWalkSpeed, "Aiming"
 	else
 		minDamage, maxDamage = w.MinDamage, w.MaxDamage
 		speedScore, speedText = 1 / w.ChargeTime / 3, string.format("Full draw %.1fs", w.ChargeTime)
@@ -598,7 +614,7 @@ local function statsFor(id, level)
 	minDamage, maxDamage = math.round(minDamage * bonus), math.round(maxDamage * bonus)
 	local rangeText = range >= 100 and string.format("~%d studs", math.round(range / 100) * 100) or string.format("%g studs", range)
 	return {
-		{ "Damage", maxDamage / 50, string.format("%d–%d", minDamage, maxDamage) },
+		{ "Damage", math.min(maxDamage / 50, 1), minDamage == maxDamage and tostring(maxDamage) or string.format("%d–%d", minDamage, maxDamage) },
 		{ "Speed", speedScore, speedText },
 		{ "Range", math.log10(range) / 3, rangeText },
 		{ "Move speed", (slowWalk or BASE_WALK) / BASE_WALK, slowWalk and string.format("%s %d", slowText, slowWalk) or "Normal" },
@@ -653,19 +669,39 @@ local function refreshDetail()
 	local canUpgrade = costParts ~= nil and have >= costParts and not locked
 	detail.PartsBack.Visible = item.Upgradable == true
 	detail.Upgrade.Visible = item.Upgradable == true
+	-- แถบชิ้นส่วน: ทอง = กำลังสะสม, เขียว = พออัพแล้ว
+	-- ปุ่มอัพเกรด: อัพได้ = ทองสว่าง + ขอบกะพริบ, ชิ้นส่วนไม่พอ = บอกว่าขาดอีกกี่ชิ้น (สีส้ม)
+	local enough = costParts ~= nil and have >= costParts
+	detail.PartsFill.BackgroundColor3 = enough and Color3.fromRGB(90, 210, 110) or ACCENT
 	if costParts then
 		detail.PartsFill.Size = UDim2.fromScale(math.clamp(have / costParts, 0, 1), 1)
 		detail.PartsLabel.Text = string.format("Parts %d / %d", have, costParts)
-		detail.Upgrade.Text = canUpgrade and string.format("Upgrade → Lv %d", lv + 1) or "Not enough parts"
+		if canUpgrade then
+			detail.Upgrade.Text = string.format("⬆ Upgrade to Lv %d", lv + 1)
+		elseif locked then
+			detail.Upgrade.Text = "Locked"
+		else
+			detail.Upgrade.Text = string.format("Need %d more", costParts - have)
+		end
 	else
 		detail.PartsFill.Size = UDim2.fromScale(1, 1)
+		detail.PartsFill.BackgroundColor3 = Color3.fromRGB(90, 210, 110)
 		detail.PartsLabel.Text = string.format("Max (%d)", have)
 		detail.Upgrade.Text = "Max level"
 	end
 	detail.CanUpgrade = canUpgrade
 	detail.Upgrade.AutoButtonColor = canUpgrade
-	detail.Upgrade.BackgroundColor3 = canUpgrade and Color3.fromRGB(215, 150, 35) or Color3.fromRGB(48, 53, 66)
-	detail.Upgrade.TextColor3 = canUpgrade and Color3.new(1, 1, 1) or MUTED
+	detail.UpgradeStroke.Enabled = canUpgrade
+	if canUpgrade then
+		detail.Upgrade.BackgroundColor3 = Color3.fromRGB(255, 176, 40)
+		detail.Upgrade.TextColor3 = Color3.fromRGB(40, 24, 0)
+	elseif costParts and not locked then
+		detail.Upgrade.BackgroundColor3 = Color3.fromRGB(70, 52, 28)
+		detail.Upgrade.TextColor3 = Color3.fromRGB(255, 196, 110)
+	else
+		detail.Upgrade.BackgroundColor3 = Color3.fromRGB(48, 53, 66)
+		detail.Upgrade.TextColor3 = MUTED
+	end
 
 	-- ใส่ / ถอด
 	local equipped = table.find(draft, id) ~= nil
@@ -738,10 +774,11 @@ local DETAIL_LAYOUT = {
 		Name = { UDim2.fromOffset(140, 22), UDim2.fromOffset(98, 10), 17 },
 		Info = { UDim2.fromOffset(140, 14), UDim2.fromOffset(98, 34), 11 },
 		Desc = { UDim2.fromOffset(140, 60), UDim2.fromOffset(98, 52), 10 },
-		Stat = { Width = 212, X = 252, Y = 12, Step = 26, Height = 22, LabelW = 66, BarX = 68, BarW = 62, ValueW = 78, TextSize = 11 },
-		Action = { UDim2.fromOffset(100, 40), UDim2.new(1, -12, 0, 12), Vector2.new(1, 0), 16 },
-		Upgrade = { UDim2.fromOffset(100, 30), UDim2.new(1, -12, 0, 58), Vector2.new(1, 0), 11 },
-		Parts = { UDim2.fromOffset(100, 14), UDim2.new(1, -12, 0, 96), Vector2.new(1, 0), 9 },
+		Stat = { Width = 196, X = 252, Y = 12, Step = 26, Height = 22, LabelW = 66, BarX = 68, BarW = 46, ValueW = 78, TextSize = 11 },
+		-- คอลัมน์ขวา: ใส่/ถอด → แถบชิ้นส่วน → ปุ่มอัพเกรด (กว้างขึ้น ตัวใหญ่ขึ้น ให้เห็นชัด)
+		Action = { UDim2.fromOffset(116, 36), UDim2.new(1, -12, 0, 10), Vector2.new(1, 0), 16 },
+		Parts = { UDim2.fromOffset(116, 20), UDim2.new(1, -12, 0, 52), Vector2.new(1, 0), 12 },
+		Upgrade = { UDim2.fromOffset(116, 38), UDim2.new(1, -12, 0, 80), Vector2.new(1, 0), 13 },
 	},
 	Compact = {
 		Preview = { UDim2.fromOffset(60, 60), UDim2.fromOffset(10, 10) },
@@ -750,8 +787,8 @@ local DETAIL_LAYOUT = {
 		Desc = { UDim2.fromOffset(160, 44), UDim2.fromOffset(10, 76), 11 },
 		Stat = { Width = 160, X = 10, Y = 124, Step = 21, Height = 20, LabelW = 58, BarX = 58, BarW = 30, ValueW = 72, TextSize = 11 },
 		Action = { UDim2.fromOffset(76, 36), UDim2.fromOffset(10, 210), Vector2.zero, 15 },
-		Upgrade = { UDim2.fromOffset(78, 36), UDim2.fromOffset(92, 210), Vector2.zero, 11 },
-		Parts = { UDim2.fromOffset(160, 16), UDim2.fromOffset(10, 254), Vector2.zero, 10 },
+		Upgrade = { UDim2.fromOffset(78, 36), UDim2.fromOffset(92, 210), Vector2.zero, 12 },
+		Parts = { UDim2.fromOffset(160, 20), UDim2.fromOffset(10, 252), Vector2.zero, 12 },
 	},
 }
 
@@ -777,11 +814,15 @@ local function buildDetail(box)
 	end
 	detail.Action = button({ Size = L.Action[1], Position = L.Action[2], AnchorPoint = L.Action[3], Text = "", TextSize = L.Action[4], BackgroundColor3 = BLUE }, box, 10)
 	detail.Upgrade = button({ Size = L.Upgrade[1], Position = L.Upgrade[2], AnchorPoint = L.Upgrade[3], Text = "", TextSize = L.Upgrade[4], TextWrapped = true, BackgroundColor3 = Color3.fromRGB(48, 53, 66) }, box, 8)
+	-- ขอบปุ่มอัพเกรด: กะพริบเมื่ออัพได้ ให้สะดุดตา
+	detail.UpgradeStroke = make("UIStroke", { Thickness = 2, Color = Color3.fromRGB(255, 240, 190), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, detail.Upgrade)
+	TweenService:Create(detail.UpgradeStroke, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.8 }):Play()
 	detail.PartsBack = make("Frame", { Size = L.Parts[1], Position = L.Parts[2], AnchorPoint = L.Parts[3], BackgroundColor3 = DARK, BorderSizePixel = 0 }, box)
 	corner(detail.PartsBack, 7)
-	detail.PartsFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(110, 170, 255), BorderSizePixel = 0 }, detail.PartsBack)
+	make("UIStroke", { Thickness = 1.5, Color = ACCENT, Transparency = 0.35 }, detail.PartsBack)
+	detail.PartsFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = ACCENT, BorderSizePixel = 0 }, detail.PartsBack)
 	corner(detail.PartsFill, 7)
-	detail.PartsLabel = text({ Size = UDim2.fromScale(1, 1), Text = "", TextSize = L.Parts[4], ZIndex = 2 }, detail.PartsBack)
+	detail.PartsLabel = text({ Size = UDim2.fromScale(1, 1), Text = "", TextSize = L.Parts[4], ZIndex = 2, TextStrokeTransparency = 0.2, TextStrokeColor3 = Color3.new(0, 0, 0) }, detail.PartsBack)
 end
 
 local function build()

@@ -292,6 +292,9 @@ function MonsterNav.FindCover(m, threatPos, range)
 	local pos = m.Root.Position
 	local best, bestSign, bestDist
 	for _, box in CollectionService:GetTagged("Cover") do
+		if not box:IsDescendantOf(workspace) then
+			continue -- ต้นแบบสนามรบใน ServerStorage.Arenas ก็ติด tag นี้
+		end
 		local center = box.Position
 		local toMonster = flat(center - pos).Magnitude
 		if toMonster <= Config.AI.CoverSearchRadius and (not bestDist or toMonster < bestDist) then

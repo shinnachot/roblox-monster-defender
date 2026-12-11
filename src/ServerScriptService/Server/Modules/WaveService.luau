@@ -24,8 +24,10 @@ local ServerMode = require(script.Parent.ServerMode)
 local MatchmakingService = require(script.Parent.MatchmakingService)
 local VillagerService = require(script.Parent.VillagerService)
 local GateService = require(script.Parent.GateService)
+local ArenaService = require(script.Parent.ArenaService)
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
+local Remotes = game:GetService("ReplicatedStorage"):WaitForChild("Remotes")
 
 local WaveService = {}
 
@@ -78,17 +80,28 @@ local function spawnPosition()
 end
 
 -- ลำดับการ spawn ของ wave: Boss ออกก่อน ที่เหลือสลับกัน
+-- แต่ละช่องคือ { Kind, Count } — monster ที่มี Pack (เช่น Dire Wolf) เกิดเป็นฝูงละ Pack[1]..Pack[2] ตัวในช่องเดียว
 local function buildQueue(waveDef, scale)
 	local bosses, others = {}, {}
 	for kind, count in waveDef do
 		local cfg = Config.Monsters[kind]
 		if cfg.Boss then
 			for _ = 1, count do
-				table.insert(bosses, kind)
+				table.insert(bosses, { Kind = kind, Count = 1 })
+			end
+		elseif cfg.Pack then
+			local left = math.max(1, math.ceil(count * scale))
+			while left > 0 do
+				local size = math.min(left, rng:NextInteger(cfg.Pack[1], cfg.Pack[2]))
+				if left - size > 0 and left - size < cfg.Pack[1] then
+					size = left -- เศษที่เล็กกว่าฝูงขั้นต่ำรวมเข้าฝูงนี้
+				end
+				table.insert(others, { Kind = kind, Count = size })
+				left -= size
 			end
 		else
 			for _ = 1, math.max(1, math.ceil(count * scale)) do
-				table.insert(others, kind)
+				table.insert(others, { Kind = kind, Count = 1 })
 			end
 		end
 	end
@@ -101,15 +114,24 @@ end
 
 local function runWave(waveDef, scale, options)
 	local queue = buildQueue(waveDef, scale)
-	local remainingToSpawn = #queue
+	local remainingToSpawn = 0
+	for _, entry in queue do
+		remainingToSpawn += entry.Count
+	end
 	workspace:SetAttribute("MonstersLeft", remainingToSpawn)
 
-	for _, kind in queue do
+	for _, entry in queue do
 		if lost() then
 			return
 		end
-		MonsterService.Spawn(kind, spawnPosition(), options)
-		remainingToSpawn -= 1
+		local center = spawnPosition()
+		for index = 1, entry.Count do
+			-- ฝูง: กระจายรอบจุดกลางห่างกัน ~4 studs
+			local angle = index / entry.Count * math.pi * 2
+			local offset = entry.Count > 1 and Vector3.new(math.cos(angle), 0, math.sin(angle)) * 4 or Vector3.zero
+			MonsterService.Spawn(entry.Kind, center + offset, options)
+		end
+		remainingToSpawn -= entry.Count
 		workspace:SetAttribute("MonstersLeft", remainingToSpawn + MonsterService.Count())
 		waitSeconds(Config.Waves.SpawnInterval)
 	end
@@ -120,11 +142,24 @@ local function runWave(waveDef, scale, options)
 	workspace:SetAttribute("MonstersLeft", MonsterService.Count())
 end
 
+-- กลับ Lobby ก่อนเวลา: ผู้เล่นกดปุ่มบนหน้าหีบ (หรือนับถอยหลังบนหน้าหีบจบ) → Remotes.ReturnToLobby
+-- earlyReturn(player, rewards) ตั้งตามโหมด server (ป้อมใน Lobby / server แมตช์)
+local earlyReturn = nil
+local earlyReturned = {} -- [Player] = true: ส่งกลับไปก่อนแล้ว (ไม่ต้องส่งซ้ำตอนจบ)
+
+local function returnRemote()
+	local remote = Remotes:FindFirstChild("ReturnToLobby") or Instance.new("RemoteEvent")
+	remote.Name = "ReturnToLobby"
+	remote.Parent = Remotes
+	return remote
+end
+
 -- คืนรางวัลของแต่ละคน { [tostring(userId)] = summary }
 local function runMatch(stage, participants)
 	local waves = Config.Waves.Stages[stage]
 	BaseService.Reset()
 	MonsterService.ClearAll()
+	ArenaService.Load(stage) -- สนามรบ + แสงตามธีมของด่าน
 	workspace:SetAttribute("Stage", stage)
 	workspace:SetAttribute("StageCount", #Config.Waves.Stages)
 	workspace:SetAttribute("WaveCount", #waves)
@@ -182,7 +217,31 @@ local function runMatch(stage, participants)
 	end
 	local rewards = ProgressionService.AwardAll(stage, won, remaining)
 	MonsterService.ClearAll()
-	task.wait(Config.Waves.ResultTime)
+	-- รอทุกคนกดกลับ Lobby เอง (ทยอยกลับได้ทีละคน) แต่ไม่เกิน ResultTime
+	table.clear(earlyReturned)
+	local conn = returnRemote().OnServerEvent:Connect(function(player)
+		if table.find(remaining, player) and not earlyReturned[player] then
+			earlyReturned[player] = true
+			if earlyReturn then
+				earlyReturn(player, rewards)
+			end
+		end
+	end)
+	local deadline = os.clock() + Config.Waves.ResultTime
+	while os.clock() < deadline do
+		local waiting = false
+		for _, player in remaining do
+			if player.Parent and not earlyReturned[player] then
+				waiting = true
+				break
+			end
+		end
+		if not waiting then
+			break
+		end
+		task.wait(0.2)
+	end
+	conn:Disconnect()
 	return rewards
 end
 
@@ -191,6 +250,7 @@ local function returnToLobby()
 	VillagerService.Clear()
 	GateService.Clear()
 	BaseService.Reset()
+	ArenaService.Load(1) -- Lobby ใน Studio: กลับเป็นฉากด่าน 1
 	for _, player in Players:GetPlayers() do
 		if PlayerService.InMatch(player) then
 			PlayerService.LeaveMatch(player)
@@ -222,6 +282,10 @@ end
 function WaveService.StartLobby()
 	workspace:SetAttribute("StageCount", #Config.Waves.Stages)
 	setPhase("Lobby")
+	returnRemote()
+	earlyReturn = function(player)
+		PlayerService.LeaveMatch(player) -- ป้อมอยู่ใน place เดียวกับ Lobby: ย้ายกลับจุดเกิด Lobby ทันที
+	end
 	task.spawn(function()
 		while true do
 			while not localRequest do
@@ -276,6 +340,16 @@ end
 function WaveService.StartMatchServer()
 	workspace:SetAttribute("StageCount", #Config.Waves.Stages)
 	setPhase("Waiting")
+	returnRemote()
+	local matchInfo = nil
+	earlyReturn = function(player, rewards)
+		if ServerMode.IsDebugMatch() then
+			PlayerService.LeaveMatch(player)
+			return
+		end
+		returnData = { MatchId = game.JobId, Rewards = rewards, Parties = matchInfo and matchInfo.Parties }
+		sendToLobby({ player })
+	end
 
 	-- teleport กลับ Lobby ล้ม: ลองใหม่ 3 ครั้งแล้วค่อย kick
 	TeleportService.TeleportInitFailed:Connect(function(player, result, message)
@@ -290,6 +364,7 @@ function WaveService.StartMatchServer()
 
 	task.spawn(function()
 		local info = ServerMode.LoadMatchInfo()
+		matchInfo = info
 		local finished = false
 		local started = false
 		local expected = nil
@@ -331,6 +406,7 @@ function WaveService.StartMatchServer()
 			return
 		end
 		workspace:SetAttribute("Stage", info.Stage)
+		ArenaService.Load(info.Stage) -- ฉากของด่านพร้อมตั้งแต่ทีมยังมาไม่ครบ
 
 		-- รอคนแรก (ไม่มีใครมาใน 60 วิ = ปล่อยให้ server ปิดเอง)
 		local giveUp = os.clock() + 60
@@ -381,7 +457,13 @@ function WaveService.StartMatchServer()
 		end
 		finished = true
 		returnData = { MatchId = game.JobId, Rewards = rewards, Parties = info.Parties }
-		sendToLobby(Players:GetPlayers())
+		local rest = {}
+		for _, player in Players:GetPlayers() do
+			if not earlyReturned[player] then -- คนที่กดกลับไปก่อนกำลัง teleport อยู่แล้ว
+				table.insert(rest, player)
+			end
+		end
+		sendToLobby(rest)
 	end)
 end
 

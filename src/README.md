@@ -22,6 +22,9 @@ Studio คือต้นฉบับของโค้ด (GDD ข้อ 0) โ
 | Skeleton (R15) — Skeleton Archer | 94271026740769 |
 | Orc (R15) — Orc Brute และ Boss Orc Warlord | 71129266059717 |
 | ปืนคาบศิลา — Goblin Musketeer | 8845834570 |
+| Demon Imp — Ember Imp (ต่อโครง R15 ด้วย `auto_setup_avatar` แล้วเปลี่ยนข้อต่อเป็น Motor6D) | 101937420896514 |
+| Magma Fiend (R15) — Boss Magma Golem | 3290105733 |
+| ฉากด่าน 5 (สร้างด้วย `generate_mesh`): ภูเขาไฟ / เสาบะซอลต์ / หินลาวา — ต้นแบบใน `ServerStorage.AssetStaging` | 132865803293878 / 98092397587009 / 135370694145333 |
 
 Animation (สร้างด้วย `generate_animation`, อยู่ในบัญชีเจ้าของเกม):
 

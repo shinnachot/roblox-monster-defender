@@ -1,5 +1,7 @@
 -- Progression: กติกา rank / ปลดล็อค / อัพเกรด / loadout (GDD ข้อ 3-5)
 -- เป็นฟังก์ชันบริสุทธิ์ ใช้ได้ทั้ง server (ตัดสินจริง) และ client (แสดงผลใน UI)
+local RunService = game:GetService("RunService")
+
 local Config = require(script.Parent.GameConfig)
 
 local Progression = {}
@@ -38,8 +40,31 @@ function Progression.ApplyExp(exp, delta)
 	return math.max(exp + delta, Progression.Rank(exp).MinExp)
 end
 
+-- อาวุธที่ใช้ลูกธนู (ธนู, หน้าไม้): ลูกธนูใส่ได้เมื่อมีอาวุธแบบนี้อย่างน้อย 1 ชิ้น
+function Progression.UsesArrows(itemId)
+	local weapon = Config.Weapons[itemId]
+	return weapon ~= nil and weapon.UsesArrows == true
+end
+
+function Progression.HasArrowWeapon(loadout)
+	for _, id in loadout do
+		if Progression.UsesArrows(id) then
+			return true
+		end
+	end
+	return false
+end
+
+-- ทดสอบ: ใน Studio ตั้ง workspace.DebugUnlockAll = true → ไอเท็มทุกชิ้นถือว่าปลดล็อค (ไม่แตะ EXP ที่เซฟ)
+local function debugUnlockAll()
+	return RunService:IsStudio() and workspace:GetAttribute("DebugUnlockAll") == true
+end
+
 function Progression.IsUnlocked(itemId, exp)
 	local item = Config.Items[itemId]
+	if item ~= nil and debugUnlockAll() then
+		return true
+	end
 	return item ~= nil and Progression.RankIndex(exp) >= rankIndexById[item.Rank]
 end
 
@@ -115,10 +140,11 @@ function Progression.ValidateLoadout(loadout, exp)
 			ammo += 1
 		end
 	end
-	if ammo > 0 and not seen.Bow then
+	local arrowWeapon = Progression.HasArrowWeapon(loadout)
+	if ammo > 0 and not arrowWeapon then
 		return false, "NeedsBow"
 	end
-	if seen.Bow and ammo == 0 then
+	if arrowWeapon and ammo == 0 then
 		return false, "NoArrows"
 	end
 	if weapons < 1 or weapons > Config.Loadout.MaxWeapons then
@@ -133,9 +159,9 @@ function Progression.ValidateLoadout(loadout, exp)
 	return true
 end
 
--- ปรับ loadout เก่าให้เข้ากติกาลูกธนู: ไม่มีธนู -> ตัดลูกธนูทิ้ง, มีธนูแต่ไม่มีลูกธนู -> เติม 1 ชุด
+-- ปรับ loadout เก่าให้เข้ากติกาลูกธนู: ไม่มีอาวุธยิงธนู -> ตัดลูกธนูทิ้ง, มีแต่ไม่มีลูกธนู -> เติม 1 ชุด
 function Progression.NormalizeLoadout(loadout)
-	local hasBow = table.find(loadout, "Bow") ~= nil
+	local hasBow = Progression.HasArrowWeapon(loadout)
 	local out, ammo = {}, 0
 	for _, id in loadout do
 		local item = Config.Items[id]
@@ -189,11 +215,17 @@ function Progression.RollMatchReward(exp, unlockedStage, stage, won, rng)
 	local rule = won and Config.Rewards.Win or Config.Rewards.Lose
 	local pool = Progression.UnlockedItems(exp, true)
 	local parts = {}
-	for _ = 1, rng:NextInteger(rule.Parts[1], rule.Parts[2]) do
+	local count = rng:NextInteger(rule.Parts[1], rule.Parts[2]) * (1 + (Config.Rewards.PartsBonus or 0))
+	count = math.floor(count + rng:NextNumber()) -- ปัดแบบสุ่ม: 4.4 = ได้ 4 (60%) หรือ 5 (40%)
+	for _ = 1, count do
 		local id = pool[rng:NextInteger(1, #pool)]
 		parts[id] = (parts[id] or 0) + 1
 	end
-	local newExp = Progression.ApplyExp(exp, rule.ExpPerStage * stage)
+	local delta = rule.ExpPerStage * stage
+	if delta < 0 and rule.NoLossRanks and table.find(rule.NoLossRanks, Progression.Rank(exp).Id) then
+		delta = 0 -- rank ต้นๆ แพ้ไม่เสีย EXP
+	end
+	local newExp = Progression.ApplyExp(exp, delta)
 	local newUnlocked = unlockedStage
 	if won then
 		newUnlocked = math.max(unlockedStage, math.min(stage + 1, #Config.Waves.Stages))

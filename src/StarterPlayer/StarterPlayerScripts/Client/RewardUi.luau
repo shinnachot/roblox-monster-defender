@@ -26,8 +26,9 @@ local ACCENT = Color3.fromRGB(255, 196, 64)
 local GREEN = Color3.fromRGB(110, 220, 130)
 local RED = Color3.fromRGB(235, 90, 80)
 local OPEN_DELAY = 1.2 -- รอหลังกลับ Lobby ก่อนเด้งหน้าหีบ (รางวัลที่ยังไม่ได้เปิดในด่าน)
-local IN_MATCH_DELAY = 2.5 -- จบแมตช์: โชว์ป้ายชนะ/แพ้ก่อนเด้งหน้าหีบ
+local IN_MATCH_DELAY = 1 -- จบแมตช์: รอสักครู่ (ให้เห็นฉากจบ) ก่อนเด้งหน้าหีบที่บอกชนะ/แพ้
 local AUTO_OPEN = 6 -- ไม่กดเปิดเอง หีบเปิดเองหลังกี่วินาที
+local RETURN_COUNTDOWN = 5 -- เปิดหีบเสร็จในด่าน: กลับ Lobby เองหลังกี่วินาที (หรือกดปุ่มกลับทันที)
 local LID_ANGLE = 105
 
 local player = Players.LocalPlayer
@@ -355,6 +356,21 @@ local function openChest()
 	end
 	state = "Done"
 	okButton.Visible = true
+	if player:GetAttribute("InMatch") then
+		-- ในด่าน: ปุ่มกลับ Lobby + นับถอยหลัง
+		local returnAt = os.clock() + RETURN_COUNTDOWN
+		task.spawn(function()
+			while token == openToken and state == "Done" do
+				local left = math.ceil(returnAt - os.clock())
+				if left <= 0 then
+					RewardUi.Close()
+					break
+				end
+				okButton.Text = string.format("Back to Lobby (%d)", left)
+				task.wait(0.1)
+			end
+		end)
+	end
 	-- เปิดดูครบแล้ว: บอก server ไม่ต้องให้เปิดซ้ำที่ Lobby หลัง teleport กลับ
 	local seen = Remotes:FindFirstChild("RewardSeen")
 	if seen then
@@ -380,7 +396,8 @@ local function build()
 	fit()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 
-	titleLabel = text({ Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 12), Text = "", TextSize = 32, TextColor3 = ACCENT }, panel)
+	titleLabel = text({ Size = UDim2.new(1, 0, 0, 48), Position = UDim2.fromOffset(0, 8), Text = "", TextSize = 42, TextColor3 = ACCENT }, panel)
+	make("UIStroke", { Thickness = 2, Color = Color3.new(0, 0, 0), Transparency = 0.3 }, titleLabel)
 
 	chestHolder = make("Frame", { Size = UDim2.fromOffset(300, 210), Position = UDim2.new(0.5, 0, 0, 58), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, ClipsDescendants = false }, panel)
 	-- รัศมีแสงหลังหีบ (แท่งสีทองหมุน)
@@ -408,7 +425,7 @@ local function build()
 	expLabel = text({ Size = UDim2.fromScale(1, 1), Text = "", TextSize = 15, ZIndex = 2 }, expBack)
 	stageLabel = text({ Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 54), Text = "", TextSize = 16, TextColor3 = GREEN }, expPanel)
 
-	okButton = make("TextButton", { Size = UDim2.fromOffset(200, 44), Position = UDim2.new(0.5, 0, 1, -14), AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = Color3.fromRGB(70, 160, 80), BorderSizePixel = 0, FontFace = FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "OK", Visible = false }, panel)
+	okButton = make("TextButton", { Size = UDim2.fromOffset(240, 44), Position = UDim2.new(0.5, 0, 1, -14), AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = Color3.fromRGB(70, 160, 80), BorderSizePixel = 0, FontFace = FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "OK", Visible = false }, panel)
 	corner(okButton, 8)
 	okButton.Activated:Connect(RewardUi.Close)
 
@@ -471,13 +488,15 @@ function RewardUi.Open()
 		end
 	end
 	resetChest()
-	titleLabel.Text = r.Won and string.format("Reward Chest — Stage %d cleared", r.Stage) or string.format("Consolation Chest — Stage %d", r.Stage)
-	titleLabel.TextColor3 = r.Won and ACCENT or Color3.fromRGB(200, 200, 210)
+	-- หัวหน้าหีบ = ผลแมตช์ (แทนป้ายชนะ/แพ้เดิมกลางจอ)
+	titleLabel.Text = string.format("%s  ·  Stage %d", r.Won and "VICTORY!" or "DEFEAT", r.Stage)
+	titleLabel.TextColor3 = r.Won and ACCENT or RED
 	hintLabel.Text = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled and "Tap the chest to open" or "Click the chest or press E to open"
 	rays.Visible = false
 	expPanel.Visible = false
 	stageLabel.Text = ""
 	okButton.Visible = false
+	okButton.Text = "OK"
 	rankUp.Visible = false
 	chestButton.Active = true
 	gui.Enabled = true
@@ -508,6 +527,13 @@ function RewardUi.Close()
 	pending = nil
 	gui.Enabled = false
 	CameraController.MenuOpen = false
+	if player:GetAttribute("InMatch") then
+		-- ปิดหน้าหีบในด่าน = กลับ Lobby (server ส่งกลับทันที ไม่ต้องรอเพื่อน)
+		local remote = Remotes:FindFirstChild("ReturnToLobby")
+		if remote then
+			remote:FireServer()
+		end
+	end
 end
 
 function RewardUi.IsOpen()

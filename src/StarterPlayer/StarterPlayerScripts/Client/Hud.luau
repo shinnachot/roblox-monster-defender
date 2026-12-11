@@ -33,7 +33,6 @@ local waveLabel, statusLabel, baseFill, baseLabel
 local hpFill, hpLabel
 local armorFill, armorLabel
 local chargeBar, chargeFill
-local banner, bannerTitle, bannerSub, bannerStats
 local bossBack, bossFill, bossLabel
 local downedFrame, downedSub
 local promptFrame, promptLabel, promptFill
@@ -42,7 +41,6 @@ local rollOverlay, rollLabel
 local hurtEdges = {}
 local slots = {}
 local matchTop, baseBack -- ส่วนที่แสดงเฉพาะตอนอยู่ในแมตช์
-local lastReward -- รางวัลแมตช์ล่าสุด (Remotes.MatchRewards)
 local slotBar -- แถวช่องอาวุธด้านล่าง
 local currentEquipped
 local rebuildSlots
@@ -213,17 +211,6 @@ function Hud.Init(options)
 	chargeFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = ACCENT, BorderSizePixel = 0 }, chargeBar)
 	corner(chargeFill, 3)
 
-	-- ป้ายผลแมตช์
-	banner = make("Frame", { Size = UDim2.new(1, 0, 0, 270), Position = UDim2.fromScale(0.5, 0.4), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Visible = false }, gui)
-	bannerTitle = text({ Size = UDim2.new(1, 0, 0, 84), Position = UDim2.fromOffset(0, 14), Text = "", TextSize = 68 }, banner)
-	bannerSub = text({ Size = UDim2.new(1, 0, 0, 32), Position = UDim2.fromOffset(0, 102), Text = "", TextSize = 22, TextColor3 = Color3.fromRGB(230, 230, 230) }, banner)
-	-- สรุปผล: สถิติของผู้เล่นแต่ละคน + นับถอยหลัง
-	ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MatchRewards").OnClientEvent:Connect(function(summary)
-		lastReward = summary
-	end)
-	banner.Size = UDim2.new(1, 0, 0, 330)
-	bannerStats = text({ Size = UDim2.new(1, 0, 0, 180), Position = UDim2.fromOffset(0, 140), Text = "", TextSize = 20, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Color3.fromRGB(235, 235, 235) }, banner)
-
 	-- ล้ม: ข้อความกลางจอส่วนล่าง
 	downedFrame = make("Frame", { Size = UDim2.fromOffset(520, 80), Position = UDim2.fromScale(0.5, 0.7), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(60, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, Visible = false }, gui)
 	corner(downedFrame, 10)
@@ -263,12 +250,6 @@ function Hud.Init(options)
 	Hud.Refresh()
 end
 
--- ข้อความรางวัลบนป้ายผล: EXP + บอกว่าได้หีบ (หน้าเปิดหีบเด้งขึ้นมาในด่านเลย — RewardUi)
-function Hud.FormatReward(r)
-	local expText = r.ExpDelta >= 0 and string.format("EXP +%d", r.ExpDelta) or string.format("EXP %d", r.ExpDelta)
-	return string.format("%s   —   Got a %s!", expText, r.Won and "Reward Chest" or "Consolation Chest")
-end
-
 local function secondsLeft()
 	local endsAt = workspace:GetAttribute("PhaseEndsAt") or 0
 	return math.max(0, math.ceil(endsAt - workspace:GetServerTimeNow()))
@@ -284,10 +265,8 @@ function Hud.Refresh()
 	local inMatch = player:GetAttribute("InMatch") == true
 	matchTop.Visible = inMatch
 	baseBack.Visible = inMatch
-	local showBanner = false
 	if not inMatch then
 		statusLabel.Text = ""
-		lastReward = (phase == "Victory" or phase == "Defeat") and lastReward or nil
 	elseif phase == "Waiting" then
 		local left = secondsLeft()
 		statusLabel.Text = left > 0 and string.format("Waiting for teammates... (%ds)", left) or "Waiting for teammates..."
@@ -298,38 +277,11 @@ function Hud.Refresh()
 	elseif phase == "Break" then
 		statusLabel.Text = string.format("Break — next wave in %ds", secondsLeft())
 	elseif phase == "Victory" or phase == "Defeat" then
-		showBanner = true
+		-- ชนะ/แพ้ และนับถอยหลังกลับ Lobby อยู่บนหน้าเปิดหีบ (RewardUi)
 		statusLabel.Text = ""
-		local matchTime = workspace:GetAttribute("MatchTime") or 0
-		local footer
-		if phase == "Victory" then
-			bannerTitle.Text = "Victory!"
-			bannerTitle.TextColor3 = ACCENT
-			bannerSub.Text = string.format("Crystal defended — Stage %d", stage)
-		else
-			bannerTitle.Text = "Defeat..."
-			bannerTitle.TextColor3 = Color3.fromRGB(235, 70, 60)
-			local reason = workspace:GetAttribute("DefeatReason")
-			bannerSub.Text = reason == "Team" and "The whole team went down" or "The crystal was destroyed"
-		end
-		footer = string.format("Back to Lobby in %ds", secondsLeft())
-		local lines = { string.format("Time %d:%02d", matchTime // 60, matchTime % 60) }
-		if lastReward then
-			table.insert(lines, Hud.FormatReward(lastReward))
-		end
-		for _, other in Players:GetPlayers() do
-			if other:GetAttribute("InMatch") ~= true then
-				continue
-			end
-			table.insert(lines, string.format("%s   Kills %d   Damage %d   Downed %d", other.DisplayName,
-				other:GetAttribute("StatKills") or 0, other:GetAttribute("StatDamage") or 0, other:GetAttribute("StatDowns") or 0))
-		end
-		table.insert(lines, footer)
-		bannerStats.Text = table.concat(lines, "\n")
 	else
 		statusLabel.Text = "Waiting for players..."
 	end
-	banner.Visible = showBanner
 
 	local base = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Base")
 	local baseHP = base and base:GetAttribute("HP") or 0
@@ -342,7 +294,7 @@ function Hud.Refresh()
 	bossBack.Visible = bossHP ~= nil and bossMax ~= nil
 	if bossBack.Visible then
 		bossFill.Size = UDim2.fromScale(math.clamp(bossHP / bossMax, 0, 1), 1)
-		bossLabel.Text = string.format("Orc Warlord %d / %d", bossHP, bossMax)
+		bossLabel.Text = string.format("%s %d / %d", workspace:GetAttribute("BossName") or "Boss", bossHP, bossMax)
 	end
 
 	local character = player.Character
@@ -361,8 +313,11 @@ function Hud.Refresh()
 		armorFill.Size = UDim2.fromScale(math.clamp(armor / maxArmor, 0, 1), 1)
 	end
 
-	if slots.Bow then
-		slots.Bow.Ammo.Text = tostring(player:GetAttribute("Arrows") or 0)
+	-- อาวุธที่ใช้ลูกธนู (ธนู/หน้าไม้) แสดงจำนวนลูกธนูที่เหลือ
+	for _, name in { "Bow", "Crossbow" } do
+		if slots[name] then
+			slots[name].Ammo.Text = tostring(player:GetAttribute("Arrows") or 0)
+		end
 	end
 	if slots.Potion then
 		local potions = player:GetAttribute("Potions") or 0
@@ -494,7 +449,7 @@ function Hud.FlashHeal()
 end
 
 function Hud.FlashAmmo()
-	local slot = slots.Bow
+	local slot = slots[currentEquipped] or slots.Bow
 	if not slot then
 		return
 	end

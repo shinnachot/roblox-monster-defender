@@ -19,12 +19,14 @@ local LAYOUT = {
 	Block = { Size = 58, X = -158, Y = -130, Text = "Shield", TextSize = 15 },
 	Revive = { Size = 54, X = -226, Y = -46, Text = "Revive", TextSize = 14 },
 }
-local ATTACK_TEXT = { Sword = "Slash", Bow = "Shoot" }
+local ATTACK_TEXT = { Sword = "Slash", Spear = "Thrust", Bow = "Shoot", Crossbow = "Shoot" }
 
 local player = Players.LocalPlayer
 local callbacks = {}
 local buttons = {} -- [name] = { Frame, Label, Overlay, Touch, OnDown, OnUp }
 local rollReadyAt, rollDuration = 0, 1
+local secondaryReadyAt, secondaryDuration = 0, 1
+local secondaryText = LAYOUT.Block.Text
 local enabled = false
 
 -- อุปกรณ์จอสัมผัสที่ไม่มีคีย์บอร์ด (โน้ตบุ๊กจอสัมผัสยังใช้เมาส์/คีย์บอร์ดตามเดิม)
@@ -163,8 +165,14 @@ function TouchControls.Init(actions)
 		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 2,
 	}, roll.Frame)
 
+	-- ปุ่มท่ารอง (เทียบเท่าคลิกขวา): โล่ของดาบ / Charge ของหอก — มีคูลดาวน์แบบปุ่มกลิ้ง
 	local block = buildButton(holder, "Block")
 	block.OnDown, block.OnUp = actions.BlockDown, actions.BlockUp
+	block.Frame.ClipsDescendants = true
+	block.Overlay = make("Frame", {
+		Size = UDim2.fromScale(1, 0), Position = UDim2.fromScale(0, 1), AnchorPoint = Vector2.new(0, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 2,
+	}, block.Frame)
 
 	local revive = buildButton(holder, "Revive")
 	revive.OnDown, revive.OnUp = actions.ReviveDown, actions.ReviveUp
@@ -198,6 +206,14 @@ function TouchControls.Init(actions)
 			roll.Overlay.Size = UDim2.fromScale(1, 0)
 			roll.Label.Text = LAYOUT.Roll.Text
 		end
+		local secondaryLeft = secondaryReadyAt - os.clock()
+		if secondaryLeft > 0 then
+			block.Overlay.Size = UDim2.fromScale(1, math.clamp(secondaryLeft / secondaryDuration, 0, 1))
+			block.Label.Text = string.format("%.1f", secondaryLeft)
+		else
+			block.Overlay.Size = UDim2.fromScale(1, 0)
+			block.Label.Text = secondaryText
+		end
 		-- ปุ่มชุบโผล่เมื่อมีเพื่อนล้มอยู่ในระยะ; หายไประหว่างกดค้าง = ปล่อยปุ่ม
 		local canRevive = actions.CanRevive ~= nil and actions.CanRevive()
 		if revive.Frame.Visible ~= canRevive then
@@ -211,19 +227,29 @@ function TouchControls.Init(actions)
 	hideDefaultJump()
 end
 
--- อาวุธที่ถืออยู่: เปลี่ยนข้อความปุ่มโจมตี และแสดงปุ่มโล่เฉพาะอาวุธที่มีโล่
-function TouchControls.SetEquipped(weaponName, hasShield)
+-- อาวุธที่ถืออยู่: เปลี่ยนข้อความปุ่มโจมตี และปุ่มท่ารอง (secondaryLabel = "Shield"/"Charge"/..., nil = ซ่อน)
+function TouchControls.SetEquipped(weaponName, secondaryLabel)
 	if not enabled then
 		return
 	end
 	buttons.Attack.Label.Text = ATTACK_TEXT[weaponName] or "Attack"
 	local block = buttons.Block
-	if block.Frame.Visible ~= hasShield then
-		block.Frame.Visible = hasShield
-		if not hasShield then
+	local show = secondaryLabel ~= nil
+	if secondaryLabel then
+		secondaryText = secondaryLabel
+	end
+	if block.Frame.Visible ~= show then
+		block.Frame.Visible = show
+		if not show then
 			release(block)
 		end
 	end
+end
+
+-- คูลดาวน์ของท่ารอง (แสดงบนปุ่มท่ารอง)
+function TouchControls.SetSecondaryCooldown(duration)
+	secondaryDuration = duration
+	secondaryReadyAt = os.clock() + duration
 end
 
 function TouchControls.SetRollCooldown(duration)

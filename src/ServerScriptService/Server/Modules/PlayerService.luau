@@ -181,6 +181,7 @@ function PlayerService.Equip(player, weaponName)
 	end
 
 	st.Equipped = weaponName
+	st.ChargeStart = nil -- สลับอาวุธ = ยกเลิกการชาร์จท่ารอง
 	player:SetAttribute("Equipped", weaponName)
 end
 
@@ -727,6 +728,7 @@ local function onCharacterAdded(player, char)
 	PlayerService.SetDrawStart(player, nil)
 	st.ComboIndex = 0
 	st.Blocking = false
+	st.ChargeStart = nil
 	player:SetAttribute("Blocking", nil)
 	st.Downed = false
 	player:SetAttribute("Downed", false)

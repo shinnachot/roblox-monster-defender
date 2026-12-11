@@ -20,12 +20,20 @@ local LegBlend = require(script:WaitForChild("LegBlend"))
 local ShieldGuard = require(script:WaitForChild("ShieldGuard"))
 local MeleeFx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MeleeFx"))
 local SlashPose = require(script:WaitForChild("SlashPose"))
+local SpecialFx = require(script:WaitForChild("SpecialFx")) -- แสงสีทองของท่ารองอาวุธ
 local TouchControls = require(script:WaitForChild("TouchControls")) -- ปุ่มบนจอสัมผัส (มือถือ)
 local LobbyUi = require(script:WaitForChild("LobbyUi"))
 local PartyUi = require(script:WaitForChild("PartyUi"))
 local LoadoutUi = require(script:WaitForChild("LoadoutUi"))
 local RewardUi = require(script:WaitForChild("RewardUi"))
-require(script:WaitForChild("MonsterPose")) -- ท่าเล็งของ monster ยิงไกล (ทำงานเอง)
+local StageSelectUi = require(script:WaitForChild("StageSelectUi"))
+require(script:WaitForChild("MonsterPose")) -- ท่าเล็งของ monster ยิงไกล + ท่าหอนของบอส (ทำงานเอง)
+require(script:WaitForChild("QuadrupedPose")) -- ท่าวิ่ง/งับของ monster สี่ขา (ทำงานเอง)
+require(script:WaitForChild("BlockFx")) -- ประกาย/เสียงตอน monster ใช้โล่กัน (ทำงานเอง)
+require(script:WaitForChild("EmberFx")) -- ระเบิดของ Ember Imp + ไฟ/เฟส 2 ของ Magma Golem (ทำงานเอง)
+require(script:WaitForChild("Weather")) -- หิมะ/สะเก็ดไฟตามด่าน (ทำงานเอง)
+require(script:WaitForChild("HealFx")) -- ภาพตอน Bog Shaman ฮีล (ทำงานเอง)
+require(script:WaitForChild("CrossbowPose")) -- ท่าถือหน้าไม้ประทับบ่า (ทำงานเอง)
 require(script:WaitForChild("RankBadges")) -- ป้าย rank เหนือหัวผู้เล่น (ทำงานเอง)
 require(script:WaitForChild("MusicController")) -- เพลงตามสถานะเกม + ปุ่มปิดเพลง (ทำงานเอง)
 require(script:WaitForChild("AttackTelegraph")) -- พื้นที่โจมตีสีแดงก่อน Boss ฟันกวาด (ทำงานเอง)
@@ -50,7 +58,7 @@ local segmentToken = {}
 -- สถานะการต่อสู้
 local equipped = player:GetAttribute("Equipped") or "Sword" -- server ตั้งตาม loadout
 local mouseDown = false
-local hasShieldFor -- ประกาศล่วงหน้า (ใช้ก่อนนิยาม)
+local secondaryLabelFor -- ประกาศล่วงหน้า (ใช้ก่อนนิยาม)
 local rightMouseDown = false
 local blocking = false -- ยกโล่อยู่ (ถือดาบ + กดค้างคลิกขวา)
 local comboIndex = 0
@@ -61,6 +69,10 @@ local rolling = false
 local nextRollAt = 0
 local defaultWalkSpeed = 16
 local downed = false -- ล้มอยู่: คลานได้อย่างเดียว โจมตี/กลิ้ง/สลับอาวุธไม่ได้
+local chargeStart = nil -- os.clock() ที่เริ่มชาร์จท่ารอง (หอก: กดค้างคลิกขวา)
+local chargeFullShown = false
+local dashing = false -- กำลังพุ่งแทง
+local specialReadyAt = 0 -- คูลดาวน์ท่ารอง
 
 local function isAlive()
 	return char ~= nil and char.Parent ~= nil and hum ~= nil and hum.Health > 0 and not downed
@@ -173,9 +185,168 @@ local function releaseDraw()
 	end)
 end
 
+---------------------------------------------------------------- หน้าไม้
+
+local CrossbowCfg = Config.Weapons.Crossbow
+local crossbowReadyAt = 0 -- os.clock() ที่บรรจุเสร็จ ยิงนัดต่อไปได้
+local crossbowAiming = false -- กดค้างคลิกขวา: เล็งซูม เดินช้าลง
+local reloadShown = false
+
+local function stopCrossbowAim()
+	if not crossbowAiming then
+		return
+	end
+	crossbowAiming = false
+	CameraController.SetAiming(false)
+	if hum and not downed then
+		hum.WalkSpeed = defaultWalkSpeed
+	end
+end
+
+local function startCrossbowAim()
+	if crossbowAiming or rolling or not isAlive() or equipped ~= "Crossbow" then
+		return
+	end
+	crossbowAiming = true
+	CameraController.SetAiming(true)
+	hum.WalkSpeed = CrossbowCfg.AimWalkSpeed
+end
+
+local function tryFireCrossbow()
+	local now = os.clock()
+	if equipped ~= "Crossbow" or now < crossbowReadyAt or rolling or not isAlive() then
+		return
+	end
+	if (player:GetAttribute("Arrows") or 0) <= 0 then
+		Hud.FlashAmmo()
+		return
+	end
+	local head = char:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local direction = BowAim.SolveLaunch(CrossbowCfg.Speed, CrossbowCfg.Gravity)
+	crossbowReadyAt = now + CrossbowCfg.ReloadTime
+	Sfx.Play("BowRelease")
+	nextShotId += 1
+	local shotId = nextShotId
+	Remotes.BowFire:FireServer(direction, shotId)
+	ArrowVisuals.Spawn(head.Position + direction * 1.5, direction * CrossbowCfg.Speed, CrossbowCfg.Gravity, nil, false, function(result)
+		reportArrowHit(shotId, result)
+	end)
+end
+
+---------------------------------------------------------------- ท่ารอง: ชาร์จพุ่งแทง (หอก)
+
+local function specialCfg()
+	local cfg = Config.Weapons[equipped]
+	return cfg and cfg.Special
+end
+
+local function cancelCharge(notifyServer)
+	if not chargeStart then
+		return
+	end
+	chargeStart = nil
+	chargeFullShown = false
+	Hud.SetCharge(nil)
+	SpecialFx.SetChargeGlow(char and char:FindFirstChild("HeldWeapon"), nil)
+	if hum and not downed then
+		hum.WalkSpeed = defaultWalkSpeed
+	end
+	if notifyServer then
+		Remotes:WaitForChild("WeaponSpecial"):FireServer("Cancel")
+	end
+end
+
+local function startCharge()
+	local special = specialCfg()
+	if not special or special.Kind ~= "ChargeDash" or chargeStart or dashing or rolling or not isAlive() then
+		return
+	end
+	if os.clock() < specialReadyAt then
+		return
+	end
+	SlashPose.Stop(char)
+	chargeStart = os.clock()
+	chargeFullShown = false
+	hum.WalkSpeed = special.WalkSpeed
+	Sfx.Play("BowDraw")
+	Remotes:WaitForChild("WeaponSpecial"):FireServer("Start")
+end
+
+-- พุ่งไปข้างหน้าตามทิศที่ตัวหัน (หยุดที่กำแพง)
+local function dash(special)
+	local direction = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if direction.Magnitude < 0.1 then
+		return false
+	end
+	direction = direction.Unit
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { char, monsterFolder }
+	local wall = workspace:Raycast(root.Position, direction * special.Distance, params)
+	local distance = wall and math.max(wall.Distance - 1.5, 0) or special.Distance
+	local duration = special.Duration * distance / special.Distance
+
+	dashing = true
+	specialReadyAt = os.clock() + special.Cooldown
+	Remotes:WaitForChild("WeaponSpecial"):FireServer("Release", direction)
+	TouchControls.SetSecondaryCooldown(special.Cooldown)
+
+	local weaponModel = char:FindFirstChild("HeldWeapon")
+	SlashPose.Play(char, { Pose = special.Pose, Windup = 0.04, Strike = special.Duration, Recover = 0.25 })
+	SpecialFx.PlayDash(char, weaponModel, special.Duration)
+	Sfx.Play("SwordSwing")
+	Sfx.Play("Roll")
+
+	CameraController.FaceCamera = false
+	root.CFrame = CFrame.lookAt(root.Position, root.Position + direction)
+	local mover
+	if duration > 0.01 then
+		local attachment = root:FindFirstChild("RootAttachment") or Instance.new("Attachment", root)
+		mover = Instance.new("LinearVelocity")
+		mover.Attachment0 = attachment
+		mover.RelativeTo = Enum.ActuatorRelativeTo.World
+		mover.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+		mover.PrimaryTangentAxis = Vector3.xAxis
+		mover.SecondaryTangentAxis = Vector3.zAxis
+		mover.PlaneVelocity = Vector2.new(direction.X, direction.Z) * (special.Distance / special.Duration)
+		mover.MaxForce = 1e6
+		mover.Parent = root
+	end
+	task.delay(math.max(duration, special.Duration * 0.5), function()
+		if mover then
+			mover:Destroy()
+		end
+		dashing = false
+		CameraController.FaceCamera = true
+	end)
+	return true
+end
+
+-- ปล่อยปุ่ม: ชาร์จเต็ม = พุ่งแทง, ยังไม่เต็ม = ยกเลิก (ไม่เสียคูลดาวน์)
+local function releaseCharge()
+	local special = specialCfg()
+	if not chargeStart then
+		return
+	end
+	local full = special and os.clock() - chargeStart >= special.ChargeTime
+	if not full or not isAlive() or rolling then
+		cancelCharge(true)
+		return
+	end
+	cancelCharge(false)
+	if not dash(special) then
+		Remotes:WaitForChild("WeaponSpecial"):FireServer("Cancel")
+	end
+end
+
 ---------------------------------------------------------------- โล่
 
 local function stopBlock()
+	cancelCharge(true) -- ทุกที่ที่ลดโล่ (สลับอาวุธ/กลิ้ง/ล้ม/ตาย) ก็ยกเลิกการชาร์จด้วย
+	stopCrossbowAim() -- ใช้เส้นทางเดียวกัน: ทุกที่ที่ลดโล่ (สลับอาวุธ/กลิ้ง/ล้ม) ก็เลิกเล็งหน้าไม้ด้วย
 	if not blocking then
 		return
 	end
@@ -199,16 +370,47 @@ local function startBlock()
 	Remotes.ShieldBlock:FireServer(true)
 end
 
----------------------------------------------------------------- ดาบ
+---------------------------------------------------------------- อาวุธประชิด (ดาบ / หอก)
+
+local function meleeCfg()
+	local cfg = Config.Weapons[equipped]
+	return cfg and cfg.Kind == "Melee" and cfg or nil
+end
+
+-- ท่าพุ่งแทง: ตัวพุ่งไปข้างหน้า seg.Lunge studs ระหว่างช่วงฟาด (แบบเดียวกับกลิ้ง แต่สั้นกว่า)
+local function lunge(seg)
+	local direction = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if direction.Magnitude < 0.1 then
+		return
+	end
+	direction = direction.Unit
+	task.delay(seg.Windup, function()
+		if not isAlive() or rolling then
+			return
+		end
+		local attachment = root:FindFirstChild("RootAttachment") or Instance.new("Attachment", root)
+		local mover = Instance.new("LinearVelocity")
+		mover.Attachment0 = attachment
+		mover.RelativeTo = Enum.ActuatorRelativeTo.World
+		mover.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+		mover.PrimaryTangentAxis = Vector3.xAxis
+		mover.SecondaryTangentAxis = Vector3.zAxis
+		mover.PlaneVelocity = Vector2.new(direction.X, direction.Z) * (seg.Lunge / seg.Strike)
+		mover.MaxForce = 1e6
+		mover.Parent = root
+		task.delay(seg.Strike, mover.Destroy, mover)
+	end)
+end
 
 local function trySwing()
 	local now = os.clock()
-	if now < nextSwingAt or rolling or blocking or not isAlive() then
+	local cfg = meleeCfg()
+	if not cfg or now < nextSwingAt or rolling or blocking or chargeStart or dashing or not isAlive() then
 		return
 	end
-	local combo = SwordCfg.Combo
+	local combo = cfg.Combo
 	local index = 1
-	if comboIndex < #combo and now - lastSwingEnd <= SwordCfg.ComboReset then
+	if comboIndex < #combo and now - lastSwingEnd <= cfg.ComboReset then
 		index = comboIndex + 1
 	end
 	local seg = combo[index]
@@ -225,6 +427,9 @@ local function trySwing()
 	else
 		MeleeFx.PlaySlash(tracks[seg.Anim], seg, weaponModel) -- ท่าจากคลิป: ฟาดเร็ว + แสงตามดาบ
 	end
+	if seg.Lunge then
+		lunge(seg)
+	end
 	-- เสียงวืดตรงจังหวะดาบเหวี่ยง (ก่อนดาเมจเกิดเล็กน้อย)
 	task.delay(math.max(0, hitDelay - 0.1), Sfx.Play, "SwordSwing")
 	Remotes.SwordSwing:FireServer(index)
@@ -234,7 +439,7 @@ end
 
 local function tryRoll()
 	local now = os.clock()
-	if now < nextRollAt or rolling or not isAlive() then
+	if now < nextRollAt or rolling or dashing or not isAlive() then
 		return
 	end
 	if hum.FloorMaterial == Enum.Material.Air then
@@ -324,10 +529,17 @@ player:GetAttributeChangedSignal("Downed"):Connect(applyDowned)
 
 ---------------------------------------------------------------- สลับอาวุธ / input
 
--- ปุ่มโล่บนจอสัมผัส: อาวุธนี้ถือโล่ได้ และใส่โล่ใน loadout
-hasShieldFor = function(weaponName)
+-- ปุ่มท่ารองบนจอสัมผัส (ตำแหน่งเดียวกับคลิกขวา): โล่ถ้าอาวุธนี้ถือโล่และใส่โล่ใน loadout,
+-- ไม่งั้นท่าพิเศษของอาวุธ (Special.Label) — nil = ซ่อนปุ่ม
+secondaryLabelFor = function(weaponName)
 	local cfg = Config.Weapons[weaponName]
-	return cfg ~= nil and cfg.Shield ~= nil and player:GetAttribute("HasShield") == true
+	if not cfg then
+		return nil
+	end
+	if cfg.Shield and player:GetAttribute("HasShield") == true then
+		return "Shield"
+	end
+	return cfg.Special and cfg.Special.Label
 end
 
 local function equip(weaponName)
@@ -335,14 +547,15 @@ local function equip(weaponName)
 		Remotes.UsePotion:FireServer() -- ช่องยา: แตะ/คลิกเพื่อดื่ม
 		return
 	end
-	if weaponName == equipped or rolling or not isAlive() or not table.find(Hud.GetWeapons(), weaponName) then
+	if weaponName == equipped or rolling or dashing or not isAlive() or not table.find(Hud.GetWeapons(), weaponName) then
 		return
 	end
 	cancelDraw(true)
 	stopBlock()
 	equipped = weaponName
+	comboIndex = 0
 	Hud.SetEquipped(weaponName)
-	TouchControls.SetEquipped(weaponName, hasShieldFor(weaponName))
+	TouchControls.SetEquipped(weaponName, secondaryLabelFor(weaponName))
 	Remotes.Equip:FireServer(weaponName)
 end
 
@@ -351,6 +564,8 @@ local function attackDown()
 	mouseDown = true
 	if equipped == "Bow" then
 		startDraw()
+	elseif equipped == "Crossbow" then
+		tryFireCrossbow()
 	end
 end
 
@@ -362,10 +577,13 @@ end
 local function blockDown()
 	rightMouseDown = true
 	startBlock()
+	startCrossbowAim()
+	startCharge()
 end
 
 local function blockUp()
 	rightMouseDown = false
+	releaseCharge()
 	stopBlock()
 end
 
@@ -423,8 +641,8 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 RunService.RenderStepped:Connect(function()
-	if mouseDown and equipped == "Sword" then
-		trySwing() -- กดค้าง = ฟันต่อคอมโบ
+	if mouseDown and meleeCfg() then
+		trySwing() -- กดค้าง = ฟัน/แทงต่อคอมโบ
 	end
 	if downed and hum then
 		local crawl = tracks[CRAWL]
@@ -432,19 +650,46 @@ RunService.RenderStepped:Connect(function()
 			crawl:AdjustSpeed(hum.MoveDirection.Magnitude > 0.1 and 1 or 0)
 		end
 	end
-	if drawStart then
+	if mouseDown and equipped == "Crossbow" then
+		tryFireCrossbow() -- กดค้าง = ยิงทันทีที่บรรจุเสร็จ
+	end
+	if chargeStart then
+		-- แถบชาร์จท่ารอง + หัวหอกเรืองแสง (เต็มแล้วกะพริบ รอปล่อยปุ่ม)
+		local special = specialCfg()
+		local progress = special and math.clamp((os.clock() - chargeStart) / special.ChargeTime, 0, 1) or 0
+		local full = progress >= 1
+		reloadShown = true
+		Hud.SetCharge(progress)
+		SpecialFx.SetChargeGlow(char and char:FindFirstChild("HeldWeapon"), progress, full)
+		if full and not chargeFullShown then
+			chargeFullShown = true
+			Sfx.Play("Pickup")
+		end
+	elseif drawStart then
 		Hud.SetCharge(math.clamp((os.clock() - drawStart) / BowCfg.ChargeTime, 0, 1))
+	elseif equipped == "Crossbow" and os.clock() < crossbowReadyAt then
+		-- แถบบรรจุหน้าไม้
+		reloadShown = true
+		Hud.SetCharge(1 - (crossbowReadyAt - os.clock()) / CrossbowCfg.ReloadTime)
+	elseif reloadShown then
+		reloadShown = false
+		Hud.SetCharge(nil)
 	end
 end)
 
 ---------------------------------------------------------------- ผลจาก server
 
-Remotes.DamageDealt.OnClientEvent:Connect(function(position, amount, isHead, kind)
+Remotes.DamageDealt.OnClientEvent:Connect(function(position, amount, isHead, kind, blocked)
+	if blocked then
+		-- โล่กันได้: ขึ้น BLOCK แทนตัวเลข (อาวุธประชิดยังเข้าเล็กน้อย) — เสียงอยู่ใน BlockFx
+		DamageNumbers.Show(position, amount, false, Color3.fromRGB(150, 225, 255), amount > 0 and "BLOCK " .. amount or "BLOCK")
+		return
+	end
 	DamageNumbers.Show(position, amount, isHead)
 	-- เสียงโดนเล่นตอนดาเมจเกิดจริง; โดนหัวดังและเด่นเป็นพิเศษ
 	if isHead then
 		Sfx.Play("Headshot")
-	elseif kind == "Bow" then
+	elseif kind == "Bow" or kind == "Crossbow" then
 		Sfx.Play("ArrowHit")
 	else
 		Sfx.Play("SwordHit")
@@ -482,6 +727,27 @@ end
 Players.PlayerAdded:Connect(watchMeleeSwing)
 for _, other in Players:GetPlayers() do
 	watchMeleeSwing(other)
+end
+
+-- ท่าพุ่งแทงของผู้เล่นคนอื่น (server ตั้ง SpecialDash ทุกครั้งที่พุ่ง)
+local function watchSpecialDash(other)
+	if other == player then
+		return
+	end
+	other:GetAttributeChangedSignal("SpecialDash"):Connect(function()
+		local weaponName = other:GetAttribute("Equipped")
+		local cfg = weaponName and Config.Weapons[weaponName]
+		local special = cfg and cfg.Special
+		local otherChar = other.Character
+		if special and otherChar then
+			SlashPose.Play(otherChar, { Pose = special.Pose, Windup = 0.04, Strike = special.Duration, Recover = 0.25 })
+			SpecialFx.PlayDash(otherChar, otherChar:FindFirstChild("HeldWeapon"), special.Duration)
+		end
+	end)
+end
+Players.PlayerAdded:Connect(watchSpecialDash)
+for _, other in Players:GetPlayers() do
+	watchSpecialDash(other)
 end
 
 Remotes.WorldSound.OnClientEvent:Connect(function(name, position)
@@ -530,12 +796,14 @@ local function onCharacterAdded(newChar)
 	drawStart = nil
 	rolling = false
 	blocking = false
+	chargeStart = nil
+	dashing = false
 	ShieldGuard.SetLocalBlocking(false)
 	Hud.SetBlocking(false)
 	comboIndex = 0
 	Hud.SetCharge(nil)
 	Hud.SetEquipped(equipped)
-	TouchControls.SetEquipped(equipped, hasShieldFor(equipped))
+	TouchControls.SetEquipped(equipped, secondaryLabelFor(equipped))
 	applyDowned()
 	CameraController.SetCharacter(newChar)
 	BowAim.SetCharacter(newChar)
@@ -566,27 +834,28 @@ player:GetAttributeChangedSignal("Equipped"):Connect(function()
 		stopBlock()
 		equipped = serverWeapon
 		Hud.SetEquipped(equipped)
-		TouchControls.SetEquipped(equipped, hasShieldFor(equipped))
+		TouchControls.SetEquipped(equipped, secondaryLabelFor(equipped))
 	end
 end)
 player:GetAttributeChangedSignal("HasShield"):Connect(function()
 	if not player:GetAttribute("HasShield") then
 		stopBlock()
 	end
-	TouchControls.SetEquipped(equipped, hasShieldFor(equipped))
+	TouchControls.SetEquipped(equipped, secondaryLabelFor(equipped))
 end)
 LobbyUi.OnOpenLoadout = function()
 	if not RewardUi.IsOpen() then
 		PartyUi.Close()
+		StageSelectUi.Close()
 		LoadoutUi.Open()
 	end
 end
--- เปิดหีบ/คลัง/หน้าทีมอยู่: ปุ่ม K ไม่เริ่มด่าน
+-- เปิดหีบ/คลัง/หน้าทีมอยู่: ปุ่ม K ไม่เริ่มด่าน (หน้าเลือกด่านเปิดอยู่: K ปิดหน้า — LobbyUi จัดการเอง)
 LobbyUi.IsBlocked = function()
-	return RewardUi.IsOpen() or LoadoutUi.IsOpen() or PartyUi.IsOpen()
+	return RewardUi.IsOpen() or LoadoutUi.IsOpen() or PartyUi.IsOpen() or StageSelectUi.IsOpen()
 end
 PartyUi.IsBlocked = function()
-	return RewardUi.IsOpen() or LoadoutUi.IsOpen()
+	return RewardUi.IsOpen() or LoadoutUi.IsOpen() or StageSelectUi.IsOpen()
 end
 RewardUi.Init()
 Hud.Init({ Touch = TouchControls.IsTouchDevice() })

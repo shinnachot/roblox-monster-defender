@@ -55,10 +55,55 @@ Config.Weapons = {
 			WalkSpeed = 8,
 		},
 	},
+	-- หอก: แทงตรงระยะไกล โดนทุกตัวที่อยู่ในแนวแทง (กล่องยาวแคบ) ไม่มีโล่
+	-- คอมโบ: แทงระดับเอว -> แทงจากเหนือไหล่ -> พุ่งแทง (ตัวพุ่งไปข้างหน้า Lunge studs, ระยะไกลขึ้น)
+	Spear = {
+		Kind = "Melee",
+		Hand = "Right",
+		Range = 12.5, -- studs จากตัวผู้เล่นถึงสุดแนวแทง (วัดถึงผิวลำตัว monster)
+		Width = 2.5, -- ครึ่งความกว้างของแนวแทง (studs) — ใช้กล่องแทนมุมกวาดแบบดาบ
+		ComboReset = 0.9,
+		Combo = {
+			{ Pose = "Thrust", Windup = 0.12, Strike = 0.09, Recover = 0.16, HitAt = 0.7, Damage = 14 },
+			{ Pose = "HighThrust", Windup = 0.12, Strike = 0.09, Recover = 0.16, HitAt = 0.7, Damage = 14 },
+			{ Pose = "Thrust", Windup = 0.15, Strike = 0.1, Recover = 0.2, HitAt = 0.7, Damage = 18 },
+		},
+		Trail = { Base = 4.5, Tip = 6.1 }, -- เฉพาะหัวหอก
+		-- ท่ารอง (คลิกขวา / ปุ่ม Charge บนมือถือ): กดค้างชาร์จ ChargeTime วินาที แล้วปล่อยปุ่มเพื่อพุ่งแทง
+		--   ปล่อยก่อนเต็ม = ยกเลิก (ไม่เสียคูลดาวน์); เต็มแล้วถือค้างได้ไม่จำกัด
+		--   พุ่ง Distance studs ใน Duration วินาที ทะลุทุกตัวในแนวกว้าง Width (ครึ่งความกว้าง) ตัวละตัวครั้งเดียว
+		Special = {
+			Kind = "ChargeDash",
+			Label = "Charge", -- ข้อความปุ่มบนมือถือ
+			ChargeTime = 2,
+			WalkSpeed = 8, -- ระหว่างชาร์จ
+			Distance = 18,
+			Duration = 0.3,
+			Width = 3,
+			Reach = 4, -- ปลายหอกยื่นเลยจุดหยุด
+			Damage = 60,
+			Cooldown = 6,
+			Pose = "LungeThrust",
+		},
+	},
+	-- หน้าไม้: คลิกยิงทันที 1 ดอก (ไม่ต้องง้าง) แรงกว่าธนู วิถีราบกว่า แต่บรรจุใหม่ช้า — ใช้ลูกธนูชุดเดียวกับธนู
+	-- กดค้างคลิกขวา = เล็งซูม (เดินช้าลง); ถือประทับบ่าด้วยสองมือ (Client/CrossbowPose)
+	Crossbow = {
+		Kind = "Crossbow",
+		Hand = "Right",
+		UsesArrows = true,
+		Damage = 70,
+		ReloadTime = 1.8, -- วินาทีหลังยิงจนยิงนัดต่อไปได้
+		Speed = 230, -- studs/s
+		Gravity = 25,
+		MaxFlightTime = 5,
+		AimWalkSpeed = 10,
+	},
 	Bow = {
 		Slot = 2,
 		Kind = "Bow",
 		Hand = "Left",
+		UsesArrows = true,
 		-- ลูกธนูไม่ได้มากับธนู: ซื้อเป็นชุดใน loadout (Items.ExtraArrows)
 		ChargeTime = 1.0, -- วินาทีจนง้างสุด
 		MinCharge = 0.15, -- ง้างน้อยกว่านี้ = ยกเลิก ไม่เสียลูกธนู
@@ -104,6 +149,24 @@ Config.SlashPoses = {
 		{ Arm = { 0.1, 0.15, 1 }, Blade = { -0.6, 0.05, 0.8 }, Yaw = 0 },
 		{ Arm = { -0.75, 0.1, 0.55 }, Blade = { -0.95, 0, -0.2 }, Yaw = 45 },
 	},
+	-- หอก: ดึงมือกลับข้างสะโพก หัวหอกชี้หน้า -> ดันแขนตรงไปข้างหน้า
+	Thrust = {
+		{ Arm = { 0.45, -0.55, -0.35 }, Blade = { 0.05, 0.05, 1 }, Yaw = -30 },
+		{ Arm = { 0.3, -0.25, 0.6 }, Blade = { 0, 0.02, 1 }, Yaw = -5 },
+		{ Arm = { 0.1, 0, 1 }, Blade = { -0.02, 0, 1 }, Yaw = 20 },
+	},
+	-- หอก: ยกเหนือไหล่ แล้วแทงเฉียงลงไปข้างหน้า
+	HighThrust = {
+		{ Arm = { 0.55, 0.6, -0.4 }, Blade = { 0.05, -0.1, 1 }, Yaw = -30 },
+		{ Arm = { 0.3, 0.45, 0.6 }, Blade = { 0, -0.12, 1 }, Yaw = -5 },
+		{ Arm = { 0.1, 0.25, 1 }, Blade = { 0, -0.18, 1 }, Yaw = 20 },
+	},
+	-- หอก: ง้างลึก บิดตัวมาก แล้วพุ่งแทงสุดแขน
+	LungeThrust = {
+		{ Arm = { 0.55, -0.45, -0.6 }, Blade = { 0.08, 0.05, 1 }, Yaw = -50 },
+		{ Arm = { 0.3, -0.2, 0.7 }, Blade = { 0, 0.02, 1 }, Yaw = -10 },
+		{ Arm = { 0.05, 0.02, 1 }, Blade = { -0.02, 0, 1 }, Yaw = 30 },
+	},
 }
 
 -- แสงตามอาวุธระยะประชิด (ใช้ร่วมกันทุกชิ้น; อาวุธแต่ละชิ้น override สีได้ด้วย Trail.Color)
@@ -121,9 +184,9 @@ Config.MeleeTrail = {
 -- Model = โมเดลใน Assets.Armors ที่สวมบนตัวละครตอนเกราะยังเหลือ (หลุดร่วงเมื่อเกราะหมด)
 Config.Armors = {
 	Leather = { Name = "Leather Armor", Durability = 25, Model = "LeatherArmor" },
-	Chain = { Name = "Chain Armor", Durability = 50 },
-	Iron = { Name = "Iron Armor", Durability = 75 },
-	LegendArmor = { Name = "Legendary Armor", Durability = 100 },
+	Chain = { Name = "Chain Armor", Model = "ChainArmor", Durability = 50 },
+	Iron = { Name = "Iron Armor", Model = "IronArmor", Durability = 75 },
+	LegendArmor = { Name = "Legendary Armor", Model = "LegendArmor", Durability = 100 },
 }
 
 ---------------------------------------------------------------- Progression (เฟส 3, GDD ข้อ 3-5)
@@ -150,16 +213,16 @@ Config.Items = {
 	Bow = { Name = "Bow", Rank = "Bronze", Cost = 3, Kind = "Weapon", Upgradable = true, Order = 2, Model = "Bow", Desc = "Hold to draw, long range — comes with 1 arrow pack" },
 	-- ลูกธนู: ใส่ได้เฉพาะเมื่อมีธนู และมีธนูต้องมีอย่างน้อย 1 ชุด (Progression.ValidateLoadout)
 	ExtraArrows = { Name = "Arrows", Rank = "Bronze", Cost = 1, Kind = "Ammo", Repeatable = true, Arrows = 12, Order = 3, Model = "Arrow", Desc = "12 arrows per pack" },
-	Potion = { Name = "Healing Potion", Rank = "Bronze", Cost = 2, Kind = "Consumable", Charges = 2, Heal = 50, Order = 5, Icon = "🧪", Desc = "2 bottles, +50 HP each (F key)", TouchDesc = "2 bottles, +50 HP each (tap the potion slot to drink)" },
+	Potion = { Name = "Healing Potion", Model = "HealingPotion", Rank = "Bronze", Cost = 2, Kind = "Consumable", Charges = 2, Heal = 50, Order = 5, Icon = "🧪", Desc = "2 bottles, +50 HP each (F key)", TouchDesc = "2 bottles, +50 HP each (tap the potion slot to drink)" },
 	Leather = { Name = "Leather Armor", Rank = "Bronze", Cost = 2, Kind = "Armor", Upgradable = true, Order = 6, Model = "LeatherArmor", Icon = "🦺", Desc = "Armor 25" },
-	Spear = { Name = "Spear", Rank = "Silver", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 7, Icon = "🔱", Desc = "Long reach", Available = false },
-	Chain = { Name = "Chain Armor", Rank = "Silver", Cost = 4, Kind = "Armor", Upgradable = true, Order = 8, Icon = "⛓️", Desc = "Armor 50" },
-	Crossbow = { Name = "Crossbow", Rank = "Gold", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 9, Icon = "🏹", Desc = "Strong but slow to fire", Available = false },
-	Hammer = { Name = "Warhammer", Rank = "Gold", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 10, Icon = "🔨", Desc = "Heavy smash", Available = false },
+	Spear = { Name = "Spear", Model = "Spear", Rank = "Silver", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 7, Icon = "🔱", Desc = "Long-reach thrusts that pierce a line of enemies — hold right-click to charge a golden dash", TouchDesc = "Long-reach thrusts that pierce a line of enemies — hold Charge to charge a golden dash" },
+	Chain = { Name = "Chain Armor", Model = "ChainArmor", Rank = "Silver", Cost = 4, Kind = "Armor", Upgradable = true, Order = 8, Icon = "⛓️", Desc = "Armor 50" },
+	Crossbow = { Name = "Crossbow", Model = "Crossbow", Rank = "Gold", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 9, Icon = "🏹", Desc = "Click to fire a heavy bolt, slow reload — hold right-click to aim. Uses arrow packs", TouchDesc = "Tap Shoot to fire a heavy bolt, slow reload. Uses arrow packs" },
+	Hammer = { Name = "Warhammer", Model = "Warhammer", Rank = "Gold", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 10, Icon = "🔨", Desc = "Heavy smash", Available = false },
 	Musket = { Name = "Musket", Rank = "Platinum", Cost = 4, Kind = "Weapon", Upgradable = true, Order = 11, Model = "Musket", Desc = "Sniper, 3s reload", Available = false },
-	Iron = { Name = "Iron Armor", Rank = "Platinum", Cost = 6, Kind = "Armor", Upgradable = true, Order = 12, Icon = "🛡️", Desc = "Armor 75" },
-	LegendSword = { Name = "Legendary Sword", Rank = "Legend", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 13, Icon = "⚔️", Desc = "", Available = false },
-	LegendArmor = { Name = "Legendary Armor", Rank = "Legend", Cost = 7, Kind = "Armor", Upgradable = true, Order = 14, Icon = "👑", Desc = "Armor 100" },
+	Iron = { Name = "Iron Armor", Model = "IronArmor", Rank = "Platinum", Cost = 6, Kind = "Armor", Upgradable = true, Order = 12, Icon = "🛡️", Desc = "Armor 75" },
+	LegendSword = { Name = "Legendary Sword", Model = "LegendSword", Rank = "Legend", Cost = 5, Kind = "Weapon", Upgradable = true, Order = 13, Icon = "⚔️", Desc = "", Available = false },
+	LegendArmor = { Name = "Legendary Armor", Model = "LegendArmor", Rank = "Legend", Cost = 7, Kind = "Armor", Upgradable = true, Order = 14, Icon = "👑", Desc = "Armor 100" },
 }
 
 Config.Loadout = {
@@ -170,8 +233,12 @@ Config.Loadout = {
 }
 
 Config.Rewards = {
-	Win = { Parts = { 3, 5 }, ExpPerStage = 100 },
-	Lose = { Parts = { 1, 2 }, ExpPerStage = -40 },
+	-- EXP ต่อด่าน: ชนะ +10% (100 -> 110), แพ้โดนหักน้อยลง 10% (-40 -> -36) ให้ไต่ rank เร็วขึ้น
+	Win = { Parts = { 3, 5 }, ExpPerStage = 110 },
+	-- NoLossRanks: rank เริ่มต้นแพ้แล้วไม่เสีย EXP (ผู้เล่นใหม่ไม่ท้อ)
+	Lose = { Parts = { 1, 2 }, ExpPerStage = -36, NoLossRanks = { "Bronze", "Silver" } },
+	-- ชิ้นส่วนเพิ่ม 10% ทั้งแพ้และชนะ: จำนวนที่สุ่มได้ x1.1 แล้วปัดแบบสุ่ม (เฉลี่ยได้เพิ่ม 10% พอดี)
+	PartsBonus = 0.1,
 }
 
 Config.Upgrade = {
@@ -269,6 +336,7 @@ Config.Monsters = {
 		Template = "Orc",
 		Scale = 2.1,
 		Boss = true,
+		DisplayName = "Orc Warlord",
 		HP = 1500,
 		StageHPScale = 0.25, -- +25% ต่อ stage
 		StageDamageScale = 0.15,
@@ -287,7 +355,170 @@ Config.Monsters = {
 		HitSound = "Slam",
 		DeathSound = "BossRoar",
 	},
+
+	-- Dire Wolf (ด่าน 2): วิ่งเร็ว มาเป็นฝูง พุ่งเข้าฐาน — ไม่หยุดตีคนที่ขวางทาง หันมาตีเฉพาะคนที่ตีมัน
+	-- โมเดลสี่ขา (rig เอง): ท่าวิ่ง/งับจัดด้วยโค้ดใน Client/QuadrupedPose, ล้มตะแคงตอนตาย
+	DireWolf = {
+		Template = "DireWolf",
+		Scale = 1,
+		HP = 40,
+		Damage = 8,
+		BaseDamage = 8,
+		WalkSpeed = 20,
+		AttackRange = 4,
+		AttackCooldown = 1.0,
+		Pack = { 3, 4 }, -- เกิดเป็นฝูงละ 3–4 ตัวใกล้กัน (นับรวมในจำนวนของ wave)
+		IgnoreBlockers = true, -- ไม่ใช้กติกา "ผู้เล่นขวางทางข้างหน้า" (AI.AggroFrontRange)
+		AttackAnim = { Pose = "Bite", Windup = 0.3, Strike = 0.12, Recover = 0.25, HitAt = 0.6 },
+		AttackSound = "WolfSnarl",
+		DeathSound = "WolfDeath",
+	},
+
+	-- ด่าน 3: ตัวฮีล เดินตามหลังกลุ่ม ยืนฮีลพวกเดียวกันรอบตัว ผู้เล่นต้องบุกเข้าไปเก็บก่อน
+	-- ผู้เล่นเข้าใกล้ -> ถอยหนี, โดนตี -> ตีสวนด้วยไม้เท้า; ไม่เหลือพวกให้ฮีลแล้วค่อยเดินไปตีฐานเอง
+	BogShaman = {
+		Template = "Lizard",
+		Scale = 0.85,
+		DisplayName = "Bog Shaman",
+		HP = 80,
+		Damage = 6,
+		BaseDamage = 6,
+		WalkSpeed = 9,
+		AttackRange = 5,
+		AttackCooldown = 1.6,
+		Weapon = { Model = "ShamanStaff", Hand = "Right" },
+		Healer = {
+			Interval = 4, -- ฮีลทุกกี่วินาที
+			Amount = 25,
+			Radius = 20, -- ฮีล monster ทุกตัวในรัศมีนี้ (ไม่ฮีลตัวเอง ไม่ฮีลบอส ไม่ฮีล Shaman ด้วยกัน)
+			CastTime = 0.5, -- ยืนชูไม้เท้าค้างตอนฮีล
+			FollowRange = 90, -- หาพวกที่อยู่หน้าสุดในระยะนี้แล้วเดินตามหลัง
+			FollowDistance = 12, -- ยืนห่างหลังตัวหน้าสุดเท่านี้ (อยู่ในรัศมีฮีล)
+			GateStandOff = 15, -- ประตูปิด: ไม่เข้าใกล้ประตูเกินนี้ (ตัวที่ฟันประตูยังอยู่ในรัศมีฮีล)
+			FleeRange = 12, -- ผู้เล่นเข้ามาใกล้เท่านี้ -> ถอยหนี
+			FleeDistance = 10,
+		},
+		AttackAnim = { Name = "SwordSlash3", Start = 0.5, Hit = 1.25, End = 1.8, Speed = 1.5 },
+		DeathAnim = { Name = "GoblinDeath", Start = 0.7, Hold = 2.3, Speed = 1.6 },
+		AttackSound = "ShamanHiss",
+		HealSound = "ShamanHeal",
+		DeathSound = "ShamanDeath",
+	},
+
+	-- ด่าน 4: ตัวถือโล่ กันด้านหน้า (ลูกธนูไม่เข้า ดาบเข้า 20%) ต้องอ้อมไปตีข้าง/หลัง
+	-- หันโล่เข้าหาเป้าตลอด แต่หมุนตัวช้า (TurnSpeed) ผู้เล่นจึงวิ่งอ้อมได้ทัน — ตีได้เฉพาะคนที่อยู่ด้านหน้า
+	FrostShieldbearer = {
+		Template = "FrostGuard", -- โล่และหมวกติดมากับโมเดล
+		Scale = 1.2,
+		DisplayName = "Frost Shieldbearer",
+		HP = 180,
+		Damage = 18,
+		BaseDamage = 20,
+		WalkSpeed = 8,
+		AttackRange = 6,
+		AttackCooldown = 2.0,
+		Weapon = { Model = "Warhammer", Hand = "Right", Scale = 0.75 },
+		Shield = {
+			Arc = 120, -- มุมด้านหน้าที่กันได้ (องศา)
+			RangedBlock = 1, -- ลูกธนู/ลูกหน้าไม้: กันหมด
+			MeleeBlock = 0.8, -- อาวุธประชิด: กัน 80%
+			TurnSpeed = 90, -- องศาต่อวินาที
+			AttackArc = 100, -- เป้าต้องอยู่ในมุมหน้านี้ถึงจะเริ่มตี/ตีโดน
+		},
+		AttackAnim = { Name = "SwordSlash3", Start = 0.5, Hit = 1.25, End = 1.8, Speed = 1.2 },
+		DeathAnim = { Name = "GoblinDeath", Start = 0.7, Hold = 2.3, Speed = 1.3 },
+		AttackSound = "FrostGuardAttack",
+		HitSound = "Slam",
+		DeathSound = "FrostGuardDeath",
+	},
+
+	-- Boss ด่าน 2: เร็วกว่า Warlord, HP เท่า Warlord ด่าน 1 — ค่าพลังของตัวเอง ไม่คูณตามด่าน
+	-- ตะปบครึ่งวงหน้า + กระโดดตะครุบใส่ผู้เล่นบนพื้น (วงเตือนที่จุดลง) + หอนเรียก Dire Wolf
+	WerewolfAlpha = {
+		Template = "Werewolf",
+		Scale = 1.9,
+		Boss = true,
+		DisplayName = "Werewolf Alpha",
+		HP = 1500,
+		Damage = 25,
+		BaseDamage = 50,
+		WalkSpeed = 14,
+		AttackRange = 8,
+		AttackCooldown = 2.5,
+		-- เตือนรวม 0.6 วิ = ยืนโชว์วง 0.3 + ท่าง้างถึงจังหวะโดน 0.3
+		Sweep = { Radius = 10, ArcDegrees = 150, Telegraph = 0.3 },
+		-- กระโดดตะครุบ: เลือกผู้เล่นบนพื้นในระยะ MinRange..Range -> วงเตือนที่จุดลง Telegraph วิ -> ลอยไป AirTime วิ -> ดาเมจในวง
+		Pounce = { Interval = 10, Range = 50, MinRange = 12, Radius = 10, Telegraph = 1.0, AirTime = 0.45, Height = 14, Damage = 35, Recover = 0.6 },
+		Summon = { Interval = 20, Kind = "DireWolf", Count = 3, Sound = "WolfHowl", HowlTime = 1.4 },
+		AttackAnim = { Name = "SwordSlash2", Start = 0.4, Hit = 0.8, End = 1.2, Speed = 1.33 },
+		DeathAnim = { Name = "GoblinDeath", Start = 0.7, Hold = 2.3, Speed = 0.9 },
+		AttackSound = "WerewolfRoar",
+		HitSound = "Slam",
+		DeathSound = "WolfHowl",
+	},
+
+	-- ด่าน 5: ตัวระเบิดพลีชีพ วิ่งเข้าหาผู้เล่น/ประตู/ฐาน หยุดเตือน (วงแดง + ตัวกระพริบ) แล้วระเบิด
+	-- ฆ่าได้ก่อนเตือนจบ = ไม่ระเบิด; ระเบิดไม่ทำดาเมจใส่ monster ด้วยกัน
+	EmberImp = {
+		Template = "EmberImp",
+		Scale = 0.85,
+		DisplayName = "Ember Imp",
+		HP = 30,
+		BaseDamage = 60, -- ระเบิดใส่ฐาน/ประตู
+		WalkSpeed = 16,
+		Bomber = {
+			Radius = 10,
+			Damage = 35, -- ใส่ผู้เล่น
+			Fuse = 1.0, -- ยืนเตือนก่อนระเบิด (วินาที)
+			DetectRange = 25, -- ผู้เล่นบนพื้นที่ใกล้สุดในระยะนี้เป็นเป้า ไม่มีก็ไปประตู/ฐาน
+			TriggerRange = 6, -- เข้าใกล้เป้าเท่านี้ -> เริ่มเตือน
+		},
+		DeathAnim = { Name = "GoblinDeath", Start = 0.7, Hold = 2.3, Speed = 1.8 },
+		AttackSound = "ImpFuse",
+		HitSound = "Explosion",
+		DeathSound = "ImpDeath",
+	},
+
+	-- Boss ด่าน 5 (บอสสุดท้าย): ช้าแต่อึด — ค่าพลังของตัวเอง ไม่คูณตามด่าน
+	-- ทุบพื้นรอบตัว + เส้นไฟยาวไปทางเป้า; HP ถึงครึ่ง = เข้าเฟส 2 ครั้งเดียว (คำราม -> คูลดาวน์สั้นลง + เรียก Ember Imp)
+	MagmaGolem = {
+		Template = "MagmaGolem",
+		Scale = 1.45,
+		Boss = true,
+		DisplayName = "Magma Golem",
+		HP = 3000,
+		Damage = 35,
+		BaseDamage = 80,
+		WalkSpeed = 7,
+		AttackRange = 9,
+		AttackCooldown = 3.5,
+		-- เตือน 0.9 วิ = ช่วงชูแขนของท่า Slam ทั้งหมด (วงแดงขึ้นพร้อมเริ่มชูแขน)
+		Sweep = { Radius = 12, ArcDegrees = 360, Telegraph = 0 },
+		FireLine = { Interval = 8, Length = 40, Width = 6, Damage = 40, Telegraph = 1.0, Recover = 0.5 },
+		Phase2 = {
+			HPFraction = 0.5,
+			RoarTime = 1.5, -- คำรามเปลี่ยนเฟส ระหว่างนี้ไม่โจมตี
+			CooldownScale = 0.7, -- คูณคูลดาวน์ของท่าโจมตีทุกท่า
+			Summon = { Interval = 15, Kind = "EmberImp", Count = 3 },
+		},
+		AttackAnim = { Pose = "Slam", Windup = 0.8, Strike = 0.1, Recover = 0.5, HitAt = 1 },
+		DeathAnim = { Name = "GoblinDeath", Start = 0.7, Hold = 2.3, Speed = 0.7 },
+		AttackSound = "GolemAttack",
+		RoarSound = "GolemRoar",
+		HitSound = "Slam",
+		DeathSound = "GolemDeath",
+	},
 }
+
+-- โล่ของ monster กันการโจมตีนี้ไหม: look = ทิศที่ monster หัน, toAttacker = ทิศจาก monster ไปหาที่มาของการโจมตี
+-- ใช้ทั้ง server (คิดดาเมจ) และ client (ลูกธนูเด้งออกแทนการปักค้าง)
+function Config.ShieldBlocks(look, toAttacker, arcDegrees)
+	local a, b = Vector3.new(look.X, 0, look.Z), Vector3.new(toAttacker.X, 0, toAttacker.Z)
+	if a.Magnitude < 1e-3 or b.Magnitude < 1e-3 then
+		return false
+	end
+	return a.Unit:Dot(b.Unit) >= math.cos(math.rad(arcDegrees / 2))
+end
 
 -- ล้ม & ชุบ (GDD ข้อ 8)
 Config.Downed = {
@@ -327,7 +558,7 @@ Config.Map = {
 -- ประตูป้อม (GateService): เปิดอยู่ตอนเริ่ม -> ปิดเองเมื่อชาวบ้านเข้ามาครบ, ผู้เล่นเปิด/ปิดด้วยคันโยกด้านใน
 -- ปิดอยู่: monster ข้างนอกตีประตูแทนฐาน (ดาเมจ = BaseDamage) พลังหมด = พังทันที ศัตรูบุกเข้าได้
 Config.Gate = {
-	Stages = { [1] = true },
+	Stages = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true },
 	MaxHP = 300,
 	PlaneZ = -66, -- ตำแหน่งบานประตู (ผิวนอกกำแพงหน้า = -67): Z มากกว่านี้ = ด้านใน
 	HalfWidth = 8, -- ช่องประตู X = -8..8
@@ -341,7 +572,7 @@ Config.Gate = {
 
 -- ฉากเปิดด่าน: ชาวบ้านวิ่งหนี monster เข้ามาหลบในป้อมช่วงนับถอยหลัง (VillagerService)
 Config.Villagers = {
-	Stages = { [1] = true },
+	Stages = { [1] = true, [2] = true, [3] = true },
 	Count = 6,
 	Stagger = 0.35, -- ออกวิ่งห่างกันคนละเท่านี้ (วินาที)
 	Speed = 20,
@@ -369,12 +600,75 @@ Config.Party = {
 	ReunionTime = 60, -- กลับ Lobby แล้วรวมทีมเดิมให้เองภายในเวลานี้
 }
 
+-- ด่าน (Sprint 2): ชื่อ/สีในหน้าเลือกด่าน + สนามรบ + แสงตามธีม (ArenaService)
+-- Arena = ชื่อโมเดลใน ServerStorage.Arenas — ยังไม่มีโมเดลของด่านนั้นจะใช้ Stage1 แทน
+-- Lighting = ค่าของ Lighting, Atmosphere = ค่าของ Lighting.Atmosphere (ตั้งตอนเริ่มแมตช์, กลับเป็นด่าน 1 ตอนกลับ Lobby)
+-- Ambience = SoundId เสียงบรรยากาศวนตลอดแมตช์ (nil = ไม่มี)
+-- Weather = สภาพอากาศที่ client แสดง ("Snow", "Embers" หรือ nil)
+Config.Stages = {
+	[1] = {
+		Name = "Borderwood",
+		Color = Color3.fromRGB(110, 170, 80),
+		Arena = "Stage1",
+		Image = "rbxassetid://114181762147967", -- ภาพหน้าเลือกด่าน (ตอนนี้ = สนามด่าน 1 + แสงธีม; ถ่ายใหม่เมื่อสร้างฉากด่านนี้)
+		Lighting = { ClockTime = 14.5, Brightness = 3, Ambient = Color3.fromRGB(70, 70, 70), OutdoorAmbient = Color3.fromRGB(70, 70, 70) },
+		Atmosphere = { Density = 0.3, Offset = 0.25, Haze = 0, Glare = 0, Color = Color3.fromRGB(199, 199, 199), Decay = Color3.fromRGB(106, 112, 125) },
+	},
+	[2] = {
+		Name = "Autumn Fields",
+		Color = Color3.fromRGB(225, 140, 60),
+		Arena = "Stage2",
+		Image = "rbxassetid://122004687693137", -- ภาพหน้าเลือกด่าน
+		Ambience = "rbxassetid://5799870105", -- ลมพัดทุ่ง
+		Lighting = { ClockTime = 17.4, Brightness = 2.4, Ambient = Color3.fromRGB(95, 70, 55), OutdoorAmbient = Color3.fromRGB(120, 85, 60) },
+		Atmosphere = { Density = 0.35, Offset = 0.2, Haze = 1.2, Glare = 0.6, Color = Color3.fromRGB(240, 190, 140), Decay = Color3.fromRGB(150, 95, 70) },
+	},
+	[3] = {
+		Name = "Mistbog",
+		Color = Color3.fromRGB(110, 140, 100),
+		Arena = "Stage3",
+		Image = "rbxassetid://73869090327015", -- ภาพหน้าเลือกด่าน
+		Ambience = "rbxassetid://9112809746", -- กบร้อง + แมลงหวี่ หนองน้ำ
+		Lighting = { ClockTime = 15, Brightness = 1.6, Ambient = Color3.fromRGB(70, 80, 65), OutdoorAmbient = Color3.fromRGB(90, 105, 85) },
+		-- หมอกต้องไม่หนาจนมองเป้าที่ 65 studs ไม่เห็น (เกณฑ์งานที่ 2)
+		Atmosphere = { Density = 0.45, Offset = 0, Haze = 2.5, Glare = 0, Color = Color3.fromRGB(170, 185, 160), Decay = Color3.fromRGB(95, 110, 90) },
+	},
+	[4] = {
+		Name = "Frostpass",
+		Color = Color3.fromRGB(140, 200, 240),
+		Arena = "Stage4",
+		Image = "rbxassetid://122998892274841", -- ภาพหน้าเลือกด่าน
+		Ambience = "rbxassetid://9114057128", -- ลมหนาวพัดหวีด
+		Weather = "Snow", -- หิมะตกรอบกล้อง (Client/Weather)
+		Lighting = { ClockTime = 12.5, Brightness = 3.2, Ambient = Color3.fromRGB(95, 110, 130), OutdoorAmbient = Color3.fromRGB(130, 145, 165) },
+		Atmosphere = { Density = 0.38, Offset = 0.15, Haze = 1.5, Glare = 0.3, Color = Color3.fromRGB(215, 230, 245), Decay = Color3.fromRGB(150, 170, 200) },
+	},
+	[5] = {
+		Name = "Ember Caldera",
+		Color = Color3.fromRGB(230, 80, 50),
+		Arena = "Stage5",
+		Image = "rbxassetid://72727327007092", -- ภาพหน้าเลือกด่าน
+		Ambience = "rbxassetid://9112823199", -- ลาวาเดือดครืน ๆ
+		Weather = "Embers", -- สะเก็ดไฟปลิวรอบกล้อง (Client/Weather)
+		-- หัวค่ำ ไม่ใช่เที่ยงคืน: แสงจันทร์ทำหมอกเป็นสีฟ้า; Ambient สว่างไว้ให้เห็น monster บนพื้นหินดำ
+		Lighting = { ClockTime = 18.35, Brightness = 2.2, Ambient = Color3.fromRGB(190, 135, 120), OutdoorAmbient = Color3.fromRGB(205, 145, 125) },
+		Atmosphere = { Density = 0.36, Offset = 0, Haze = 2.2, Glare = 0.4, Color = Color3.fromRGB(190, 90, 60), Decay = Color3.fromRGB(120, 35, 20) },
+	},
+}
+
+-- ความยากต่อด่านของ monster ธรรมดา (ไม่ใช้กับ Boss — Boss มี StageHPScale/StageDamageScale ของตัวเอง)
+-- HP x (1 + HP x (stage - 1)), ดาเมจใส่ผู้เล่น/ฐาน/ประตู x (1 + Damage x (stage - 1))
+Config.StageScaling = {
+	HP = 0.05,
+	Damage = 0.03,
+}
+
 Config.Waves = {
 	PlayerScale = { 0.5, 0.75, 1.0 }, -- ตัวคูณจำนวน monster สำหรับ 1/2/3 คน
 	StartDelay = 8,
 	BreakTime = 8,
 	SpawnInterval = 1.2,
-	ResultTime = 20, -- รวมเวลาเปิดหีบในด่าน (RewardUi) ก่อนกลับ Lobby
+	ResultTime = 30, -- เวลาสูงสุดหลังจบแมตช์: ปกติผู้เล่นกลับเองก่อน (ปุ่ม/นับถอยหลัง 5 วิบนหน้าหีบหลังเปิดเสร็จ)
 	-- จำนวนต่อ wave สำหรับทีม 3 คน (คูณ PlayerScale ตามจำนวนผู้เล่น; Boss มี 1 ตัวเสมอ)
 	-- wave 5 ของทุก stage มี Boss
 	Stages = {
@@ -385,33 +679,33 @@ Config.Waves = {
 			{ Goblin = 18, SkeletonArcher = 4 },
 			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 2 },
 		},
-		[2] = {
-			{ Goblin = 10, SkeletonArcher = 2 },
-			{ Goblin = 12, SkeletonArcher = 4 },
-			{ Goblin = 14, SkeletonArcher = 6 },
-			{ Goblin = 16, SkeletonArcher = 8 },
-			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4 },
+		[2] = { -- Autumn Fields: Dire Wolf เริ่ม wave 2, บอส Werewolf Alpha
+			{ Goblin = 10, SkeletonArcher = 3 },
+			{ Goblin = 13, SkeletonArcher = 4, DireWolf = 6 },
+			{ Goblin = 14, SkeletonArcher = 5, DireWolf = 8 },
+			{ Goblin = 16, SkeletonArcher = 7, DireWolf = 10 },
+			{ WerewolfAlpha = 1, Goblin = 8, SkeletonArcher = 4, DireWolf = 4 },
 		},
-		[3] = {
-			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2 },
-			{ Goblin = 12, SkeletonArcher = 4, OrcBrute = 2 },
-			{ Goblin = 12, SkeletonArcher = 6, OrcBrute = 4 },
-			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 4 },
-			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2 },
+		[3] = { -- Mistbog: Dire Wolf ผสมตั้งแต่ wave 1, Bog Shaman เริ่ม wave 2
+			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2, DireWolf = 4 },
+			{ Goblin = 12, SkeletonArcher = 4, OrcBrute = 2, DireWolf = 4, BogShaman = 1 },
+			{ Goblin = 12, SkeletonArcher = 5, OrcBrute = 3, DireWolf = 6, BogShaman = 2 },
+			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 4, DireWolf = 6, BogShaman = 3 },
+			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2, BogShaman = 2 },
 		},
-		[4] = {
-			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 2 },
-			{ Goblin = 12, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 4 },
-			{ Goblin = 12, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 4 },
-			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 6 },
-			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 4 },
+		[4] = { -- Frostpass: Musketeer/Wolf/Shaman ผสมตั้งแต่ wave 1, Frost Shieldbearer เริ่ม wave 2
+			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 2, DireWolf = 4, BogShaman = 1 },
+			{ Goblin = 10, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 3, DireWolf = 4, BogShaman = 1, FrostShieldbearer = 2 },
+			{ Goblin = 12, SkeletonArcher = 5, OrcBrute = 3, GoblinMusketeer = 4, DireWolf = 6, BogShaman = 2, FrostShieldbearer = 3 },
+			{ Goblin = 12, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 5, DireWolf = 6, BogShaman = 2, FrostShieldbearer = 4 },
+			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 3, BogShaman = 2, FrostShieldbearer = 3 },
 		},
-		[5] = {
-			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 2, GoblinMusketeer = 4 },
-			{ Goblin = 16, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 4 },
-			{ Goblin = 16, SkeletonArcher = 8, OrcBrute = 4, GoblinMusketeer = 6 },
-			{ Goblin = 18, SkeletonArcher = 8, OrcBrute = 6, GoblinMusketeer = 6 },
-			{ OrcWarlord = 1, Goblin = 10, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 6 },
+		[5] = { -- Ember Caldera: ทุกชนิดตั้งแต่ wave 1, Ember Imp เริ่ม wave 2, บอส Magma Golem (เฟส 2 เรียก Imp เพิ่ม)
+			{ Goblin = 11, SkeletonArcher = 5, OrcBrute = 3, GoblinMusketeer = 3, DireWolf = 6, BogShaman = 1, FrostShieldbearer = 2 },
+			{ Goblin = 11, SkeletonArcher = 5, OrcBrute = 4, GoblinMusketeer = 4, DireWolf = 6, BogShaman = 2, FrostShieldbearer = 3, EmberImp = 3 },
+			{ Goblin = 11, SkeletonArcher = 6, OrcBrute = 5, GoblinMusketeer = 4, DireWolf = 8, BogShaman = 2, FrostShieldbearer = 4, EmberImp = 5 },
+			{ Goblin = 11, SkeletonArcher = 6, OrcBrute = 6, GoblinMusketeer = 5, DireWolf = 8, BogShaman = 3, FrostShieldbearer = 5, EmberImp = 6 },
+			{ MagmaGolem = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 3, GoblinMusketeer = 4, BogShaman = 2, FrostShieldbearer = 4, EmberImp = 3 },
 		},
 	},
 }
@@ -451,7 +745,7 @@ local BALANCE_ATTRIBUTE = "BalanceOverrides"
 local BALANCE_SECTIONS = {
 	Player = true, Roll = true, HeadshotMultiplier = true, Base = true, Weapons = true, Armors = true,
 	Items = true, Loadout = true, Rewards = true, Upgrade = true, Monsters = true, Downed = true,
-	Pickup = true, AI = true, Ranks = true, Waves = true,
+	Pickup = true, AI = true, Ranks = true, Waves = true, StageScaling = true,
 }
 
 local function mergeBalance(target, patch, path, stats)

@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
 local template = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Weapons"):WaitForChild("Arrow")
 
 local ArrowVisuals = {}
@@ -97,6 +98,28 @@ function ArrowVisuals.Spawn(origin, velocity, gravity, kind, fromMonster, onHit)
 	})
 end
 
+-- ลูกธนูชนด้านหน้าของ monster ถือโล่ (attribute ShieldArc) ไหม — เกณฑ์เดียวกับ server
+local function hitsShield(part, velocity)
+	local model = part:FindFirstAncestorOfClass("Model")
+	while model and not model:GetAttribute("ShieldArc") do
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	local root = model and model:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and Config.ShieldBlocks(root.CFrame.LookVector, -velocity, model:GetAttribute("ShieldArc"))
+end
+
+-- โดนโล่: เด้งออกหมุนตกพื้น ไม่ปักค้าง
+local function bounce(arrow, position)
+	local root = arrow.Model.PrimaryPart
+	local back = -arrow.Velocity.Unit
+	arrow.Trail.Enabled = false
+	arrow.Model:PivotTo(CFrame.lookAt(position + back * HALF_LENGTH, position))
+	root.Anchored = false
+	root.AssemblyLinearVelocity = Vector3.new(back.X, 0, back.Z) * 16 + Vector3.new(math.random(-8, 8), 22, math.random(-8, 8))
+	root.AssemblyAngularVelocity = Vector3.new(math.random(-20, 20), math.random(-20, 20), math.random(-20, 20))
+	Debris:AddItem(arrow.Model, 0.9)
+end
+
 RunService.RenderStepped:Connect(function(dt)
 	for index = #flying, 1, -1 do
 		local arrow = flying[index]
@@ -108,7 +131,9 @@ RunService.RenderStepped:Connect(function(dt)
 			if result and arrow.OnHit then
 				task.spawn(arrow.OnHit, result)
 			end
-			if result and arrow.Kind ~= "Bullet" then
+			if result and hitsShield(result.Instance, arrow.Velocity) then
+				bounce(arrow, result.Position)
+			elseif result and arrow.Kind ~= "Bullet" then
 				-- ปักคาจุดที่โดน (หัวลูกธนูฝังเข้าไปเล็กน้อย)
 				local direction = arrow.Velocity.Unit
 				arrow.Model:PivotTo(CFrame.lookAt(result.Position - direction * (HALF_LENGTH - 0.5), result.Position))

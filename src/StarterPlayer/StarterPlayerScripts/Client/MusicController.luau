@@ -129,6 +129,35 @@ local function update()
 	end
 end
 
+---------------------------------------------------------------- เสียงบรรยากาศตามธีมด่าน (Sprint 2)
+-- server ตั้ง workspace.Ambience = SoundId ของด่าน; เล่นวนเฉพาะตอนอยู่ในแมตช์ อยู่ใน group เดียวกับเพลง (ปุ่ม mute ปิดด้วย)
+local AMBIENCE_VOLUME = 0.25
+local ambience = Instance.new("Sound")
+ambience.Name = "Ambience"
+ambience.Looped = true
+ambience.Volume = 0
+ambience.SoundGroup = group
+ambience.Parent = SoundService
+
+local function updateAmbience()
+	local id = workspace:GetAttribute("Ambience")
+	local want = player:GetAttribute("InMatch") == true and type(id) == "string" and id ~= ""
+	if want and ambience.SoundId ~= id then
+		ambience.SoundId = id
+		ambience.TimePosition = 0
+	end
+	if want then
+		if not ambience.IsPlaying then
+			ambience:Play()
+		end
+		fade(ambience, AMBIENCE_VOLUME)
+	elseif ambience.IsPlaying then
+		fade(ambience, 0, function()
+			ambience:Stop()
+		end)
+	end
+end
+
 ---------------------------------------------------------------- ปุ่มเปิด/ปิดเพลง (แถบด้านบน ข้างปุ่มของ Roblox)
 
 local gui = Instance.new("ScreenGui")
@@ -197,5 +226,8 @@ player:GetAttributeChangedSignal("InMatch"):Connect(update)
 workspace:GetAttributeChangedSignal("MatchPhase"):Connect(update)
 workspace:GetAttributeChangedSignal("BossHP"):Connect(update)
 update()
+player:GetAttributeChangedSignal("InMatch"):Connect(updateAmbience)
+workspace:GetAttributeChangedSignal("Ambience"):Connect(updateAmbience)
+updateAmbience()
 
 return {}
