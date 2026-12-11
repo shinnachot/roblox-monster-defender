@@ -2,9 +2,13 @@
 --   และท่าหอนของ Boss (Werewolf Alpha: เงยหน้า กางแขน) จาก attribute HowlUntil (เวลา server ที่หอนจบ)
 --   และท่าฮีลของ Bog Shaman (ชูไม้เท้าขึ้นฟ้า) จาก attribute HealAt (เวลา server ที่เริ่มฮีล) นาน CAST_TIME
 --   และท่าถือโล่ของ Frost Shieldbearer (แขนซ้ายยื่นไปจับโล่หน้าลำตัว) ตลอดที่มี attribute ShieldArc
+--   และท่าทุบพื้นของ Magma Golem (ชูสองแขนแล้วฟาดลง) จาก attribute AttackAt + AttackAnim.Pose = "Slam" ใน GameConfig
 -- server ตั้ง attribute AimAt (Vector3) + AimKind ("Bow"/"Rifle") บนโมเดลระหว่างเล็ง
 -- client แต่ละเครื่องตั้งมุมข้อต่อแขน/คอเองทุกเฟรม (หลัง animation) — ผู้เล่นจึงเห็นว่ากำลังถูกเล็งและหลบทัน
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
 
 local MonsterPose = {}
 
@@ -116,7 +120,7 @@ local function howlPose(rig)
 	local look, right, up = torso.LookVector, torso.RightVector, Vector3.yAxis
 	pose(rig, "Neck", torso, CFrame.lookAt(Vector3.zero, (look * 0.35 + up).Unit))
 	for _, side in { { "Right", 1 }, { "Left", -1 } } do
-		local arm = limbRotation((right * side * 0.8 - up * 0.35 + look * 0.3).Unit, look)
+		local arm = limbRotation((right * side[2] * 0.8 - up * 0.35 + look * 0.3).Unit, look)
 		pose(rig, side[1] .. "Shoulder", torso, arm)
 		pose(rig, side[1] .. "Elbow", arm, arm)
 	end
@@ -134,6 +138,30 @@ local function castPose(rig)
 	pose(rig, "RightElbow", upperArm, foreArm)
 	pose(rig, "RightWrist", foreArm, hand)
 	pose(rig, "Neck", torso, CFrame.lookAt(Vector3.zero, (look + up * 0.45).Unit))
+end
+
+-- ทุบพื้น: elapsed = วินาทีตั้งแต่เริ่มท่า; ชูสองแขนช้า ๆ ช่วง Windup แล้วฟาดลงหน้าช่วง Strike ค้างถึงจบ Recover
+local function slamPose(rig, seg, elapsed)
+	local torso = rig.UpperTorso.CFrame.Rotation
+	local look, right, up = torso.LookVector, torso.RightVector, torso.UpVector
+	local lift = math.clamp(elapsed / (seg.Windup * 0.7), 0, 1)
+	local strike = math.clamp((elapsed - seg.Windup) / seg.Strike, 0, 1)
+	-- มุมแขนในระนาบหน้า-บน: -80 (ห้อยลง) -> 115 (ชูเหนือหัว) -> -35 (ทุบลงหน้า)
+	local raised = -80 + 195 * (1 - (1 - lift) ^ 2)
+	local angle = math.rad(raised + (-35 - raised) * strike * strike)
+	local direction = look * math.cos(angle) + up * math.sin(angle)
+	local front = up * math.cos(angle) - look * math.sin(angle)
+	for _, side in { { "Right", 1 }, { "Left", -1 } } do
+		local arm = limbRotation((direction + right * side[2] * 0.2).Unit, front)
+		pose(rig, side[1] .. "Shoulder", torso, arm)
+		pose(rig, side[1] .. "Elbow", arm, arm)
+	end
+end
+
+local function slamSegment(model)
+	local cfg = Config.Monsters[model.Name]
+	local seg = cfg and cfg.AttackAnim
+	return seg and seg.Pose == "Slam" and seg or nil
 end
 
 -- ถือโล่: ต้นแขนซ้ายเฉียงลงหน้า ท่อนแขนยื่นไปหลังโล่ (โล่เชื่อมกับลำตัวในโมเดล)
@@ -163,7 +191,10 @@ RunService.Stepped:Connect(function(_, dt)
 		local howling = howlUntil ~= nil and howlUntil > serverNow
 		local healAt = model:GetAttribute("HealAt")
 		local casting = healAt ~= nil and serverNow - healAt < CAST_TIME
-		local active = aimAt ~= nil or howling or casting
+		local attackAt = model:GetAttribute("AttackAt")
+		local slam = attackAt and slamSegment(model)
+		local slamming = slam and serverNow - attackAt < slam.Windup + slam.Strike + slam.Recover * 0.6
+		local active = aimAt ~= nil or howling or casting or slamming
 		local rig = (active or rigs[model]) and getRig(model)
 		if rig then
 			rig.Weight += ((active and 1 or 0) - rig.Weight) * math.min(1, dt * 12)
@@ -174,12 +205,18 @@ RunService.Stepped:Connect(function(_, dt)
 				rig.Mode = "Howl"
 			elseif casting then
 				rig.Mode = "Cast"
+			elseif slamming then
+				rig.Mode = "Slam"
 			end
 			if rig.Weight > 0.02 then
 				if rig.Mode == "Howl" then
 					howlPose(rig)
 				elseif rig.Mode == "Cast" then
 					castPose(rig)
+				elseif rig.Mode == "Slam" then
+					if slam then
+						slamPose(rig, slam, serverNow - attackAt)
+					end
 				elseif rig.LastAim then
 					aimPose(rig, rig.LastAim, model:GetAttribute("AimKind"))
 				end

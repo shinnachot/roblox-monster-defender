@@ -1,6 +1,8 @@
 -- MonsterService: spawn, AI (กติกาเปลี่ยนเป้าหมาย GDD ข้อ 7), ดาเมจ, กระสุน, ของดรอป และการตายของ monster
 -- แบบของ monster กำหนดใน GameConfig.Monsters:
 --   ประชิด (มี AttackRange), ยิงไกล (มี Ranged), ตัวฮีล (มี Healer), Boss (Boss = true: ฟันกวาด + เรียกลูกน้อง + กระโดดตะครุบถ้ามี Pounce)
+--     Boss ที่มี FireLine: เส้นไฟยาวไปทางเป้า, ที่มี Phase2: HP ถึงเกณฑ์แล้วคำราม + คูลดาวน์สั้นลง + เรียกลูกน้อง (ครั้งเดียว)
+--   ตัวระเบิด (มี Bomber): วิ่งเข้าหาเป้า หยุดเตือน แล้วระเบิดตัวเอง
 --   ตัวถือโล่ (มี Shield): ประชิดที่หันโล่เข้าหาเป้าด้วยความเร็วจำกัด — การโจมตีจากด้านหน้าถูกกัน (ResolveHit)
 --   ท่าโจมตีจัดด้วยโค้ด (AttackAnim.Pose): server ตั้ง attribute AttackAt = เวลา server ที่เริ่มท่า ให้ client จัดท่าเอง
 --   โมเดลสี่ขา (attribute Quadruped): ไม่มีคลิปอนิเมชัน — ท่าวิ่ง/งับอยู่ใน Client/QuadrupedPose, ตายแล้วล้มตะแคง
@@ -198,6 +200,10 @@ function MonsterService.Spawn(kind, position, options)
 		NextSummon = os.clock() + (cfg.Summon and cfg.Summon.Interval * 0.5 or 0),
 		NextPounce = os.clock() + (cfg.Pounce and cfg.Pounce.Interval * 0.5 or 0),
 		NextHeal = os.clock() + (cfg.Healer and cfg.Healer.Interval * 0.5 or 0),
+		NextFireLine = os.clock() + (cfg.FireLine and cfg.FireLine.Interval * 0.5 or 0),
+		Summon = cfg.Summon, -- เฟส 2 เปลี่ยนเป็น Phase2.Summon
+		CooldownScale = 1, -- เฟส 2 ลดลง
+		Enraged = false, -- เข้าเฟส 2 แล้ว
 		Dead = false,
 		Walk = loadTrack(animator, "MonsterWalk", Enum.AnimationPriority.Movement, true),
 		Attack = cfg.AttackAnim and loadTrack(animator, cfg.AttackAnim.Name, Enum.AnimationPriority.Action, false),
@@ -273,7 +279,8 @@ end
 
 ---------------------------------------------------------------- ดาเมจ / ตาย
 
-local function kill(m, killer)
+-- exploded = ระเบิดตัวเอง (Ember Imp): ตัวหายทันที ไม่มีเสียง/ท่าตาย
+local function kill(m, killer, exploded)
 	m.Dead = true
 	active[m.Model] = nil
 	activeCount -= 1
@@ -282,6 +289,15 @@ local function kill(m, killer)
 	m.Root.Anchored = true
 	m.Model:SetAttribute("AimAt", nil)
 	m.Model:SetAttribute("ShieldArc", nil)
+	m.Model:SetAttribute("AttackAt", nil)
+	m.Model:SetAttribute("FuseUntil", nil) -- client: ยกเลิกวงเตือนของตัวระเบิดที่ถูกฆ่าทัน
+	if exploded then
+		m.Model:Destroy()
+		return
+	end
+	if m.Cfg.Bomber then
+		Remotes.FireEffect:FireAllClients("Puff", m.Root.Position)
+	end
 	for _, part in m.Model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.CanQuery = false
@@ -475,7 +491,7 @@ local function meleeAttack(m, now, targetPlayer, targetPos, hitGate)
 	local hitDelay, duration = Config.SegmentTiming(seg)
 	-- ฟันกวาด: ยืนนิ่งโชว์พื้นที่โจมตีสีแดงก่อน (lead วินาที) แล้วค่อยเริ่มท่าฟัน
 	local lead = cfg.Sweep and cfg.Sweep.Telegraph or 0
-	m.NextAttack = now + cfg.AttackCooldown + lead
+	m.NextAttack = now + cfg.AttackCooldown * m.CooldownScale + lead
 	m.BusyUntil = now + lead + duration
 	stop(m)
 	face(m, targetPos)
@@ -738,7 +754,140 @@ local function updateHealer(m, now)
 	end
 end
 
+---------------------------------------------------------------- AI: ตัวระเบิด (Ember Imp)
+
+-- ระเบิด: โดนผู้เล่นทุกคนในรัศมี (ประตูที่ปิดอยู่กันคนละฝั่งได้) + ประตู/ฐานถ้าอยู่ในรัศมี; ไม่โดน monster
+local function explode(m)
+	local b = m.Cfg.Bomber
+	local pos = m.Root.Position
+	kill(m, nil, true)
+	Remotes.FireEffect:FireAllClients("Explosion", pos, b.Radius)
+	Remotes.WorldSound:FireAllClients(m.Cfg.HitSound, pos)
+	local damage = math.round(b.Damage * m.DamageScale)
+	for _, player in Players:GetPlayers() do
+		local char, _, root = PlayerService.GetTargetParts(player)
+		if char and (root.Position - pos).Magnitude <= b.Radius and not GateService.Separates(pos, root.Position) then
+			PlayerService.Damage(player, damage, pos)
+		end
+	end
+	local structureDamage = math.round(m.Cfg.BaseDamage * m.DamageScale)
+	if GateService.IsBlocking() and flat(GateService.FacePoint(pos) - pos).Magnitude <= b.Radius then
+		GateService.Damage(structureDamage)
+	end
+	-- AttackRadius = ระยะยืนตีฐานของตัวปกติ (ตีถึง 5 studs): ผิวฐานอยู่ใกล้กว่านั้น 5
+	local base = BaseService.GetPosition()
+	if not GateService.Separates(pos, base) and flat(base - pos).Magnitude <= Config.Base.AttackRadius - 5 + b.Radius then
+		BaseService.Damage(structureDamage)
+	end
+end
+
+local function lightFuse(m, now)
+	local b = m.Cfg.Bomber
+	m.BusyUntil = math.huge -- ยืนเตือนจนระเบิด (หรือถูกฆ่าก่อน)
+	stop(m)
+	-- client: วงแดง + ตัวกระพริบ (Client/EmberFx); attribute หาย = ถูกฆ่าทัน ยกเลิกวง
+	m.Model:SetAttribute("FuseRadius", b.Radius)
+	m.Model:SetAttribute("FuseUntil", workspace:GetServerTimeNow() + b.Fuse)
+	Remotes.WorldSound:FireAllClients(m.Cfg.AttackSound, m.Root.Position)
+	task.delay(b.Fuse, function()
+		if not m.Dead then
+			explode(m)
+		end
+	end)
+end
+
+-- เป้า: ผู้เล่นบนพื้นที่ใกล้สุดในระยะ -> ประตูที่ปิดอยู่ -> ฐาน
+local function updateBomber(m, now)
+	local b = m.Cfg.Bomber
+	local pos = m.Root.Position
+	local targetRoot = now >= m.IgnoreUntil and nearestPlayerWithin(m, b.DetectRange)
+	if targetRoot then
+		if flat(targetRoot.Position - pos).Magnitude <= b.TriggerRange then
+			lightFuse(m, now)
+			return
+		end
+		if MonsterNav.MoveTo(m, targetRoot.Position, now) then
+			return
+		end
+		m.IgnoreUntil = now + 2 -- เดินไปหาไม่ได้ -> ไปหาประตู/ฐานก่อน
+	end
+	local base = BaseService.GetPosition()
+	if GateService.Separates(pos, base) then
+		if flat(GateService.FacePoint(pos) - pos).Magnitude <= b.TriggerRange then
+			lightFuse(m, now)
+		else
+			moveTowardGate(m, now, b.TriggerRange - 3, Config.Gate.HalfWidth - 2)
+		end
+		return
+	end
+	local dist = distanceToBase(m)
+	if dist and dist <= Config.Base.AttackRadius - 5 + b.TriggerRange then
+		lightFuse(m, now)
+	else
+		moveTowardBase(m, now)
+	end
+end
+
 ---------------------------------------------------------------- AI: Boss
+
+-- เส้นไฟ: สี่เหลี่ยม Length x Width จากตัว Boss ไปทางเป้า (ทิศล็อกตอนเริ่มเตือน กลิ้งออกข้างหลบได้)
+local function tryFireLine(m, now, targetRoot)
+	local f = m.Cfg.FireLine
+	local origin = m.Root.Position
+	local to = targetRoot and flat(targetRoot.Position - origin)
+	if not to or to.Magnitude > f.Length or to.Magnitude < 0.5 then
+		return false -- ไม่มีใครในระยะ: ไว้รอบหน้า
+	end
+	m.NextFireLine = now + f.Interval * m.CooldownScale
+	m.BusyUntil = now + f.Telegraph + f.Recover
+	stop(m)
+	face(m, targetRoot.Position)
+	local start = CFrame.lookAt(origin, origin + to)
+	Remotes.LineTelegraph:FireAllClients(start, f.Length, f.Width, f.Telegraph)
+	Remotes.WorldSound:FireAllClients(m.Cfg.AttackSound, origin)
+	-- ใช้ท่าทุบพื้นเดียวกัน ให้มือถึงพื้นพร้อมไฟพุ่ง
+	local hitDelay = Config.SegmentTiming(m.Cfg.AttackAnim)
+	task.delay(math.max(0, f.Telegraph - hitDelay), function()
+		if not m.Dead then
+			m.Model:SetAttribute("AttackAt", workspace:GetServerTimeNow())
+		end
+	end)
+	task.delay(f.Telegraph, function()
+		if m.Dead then
+			return
+		end
+		Remotes.FireEffect:FireAllClients("Line", start, f.Length, f.Width)
+		Remotes.WorldSound:FireAllClients("Explosion", origin)
+		local damage = math.round(f.Damage * m.DamageScale)
+		for _, player in Players:GetPlayers() do
+			local char, _, root = PlayerService.GetTargetParts(player)
+			if char and not GateService.Separates(origin, root.Position) then
+				local offset = start:PointToObjectSpace(root.Position)
+				if offset.Z <= 0 and offset.Z >= -f.Length and math.abs(offset.X) <= f.Width / 2
+					and math.abs(offset.Y) <= Config.AI.MeleeHeightReach + 3
+				then
+					PlayerService.Damage(player, damage, origin)
+				end
+			end
+		end
+	end)
+	return true
+end
+
+-- เข้าเฟส 2 (ครั้งเดียว): ยืนคำราม ไม่โจมตี แล้วคูลดาวน์ทุกท่าสั้นลง + เริ่มเรียกลูกน้อง
+local function enterPhase2(m, now)
+	local p = m.Cfg.Phase2
+	m.Enraged = true
+	m.CooldownScale = p.CooldownScale
+	m.Summon = p.Summon
+	local ready = now + p.RoarTime
+	m.NextSummon = ready
+	m.BusyUntil = ready
+	stop(m)
+	m.Model:SetAttribute("HowlUntil", workspace:GetServerTimeNow() + p.RoarTime)
+	m.Model:SetAttribute("Enraged", true) -- client: ตัวแดงขึ้น + ไฟลุก (Client/EmberFx)
+	Remotes.WorldSound:FireAllClients(m.Cfg.RoarSound or m.Cfg.AttackSound, m.Root.Position)
+end
 
 -- กระโดดตะครุบ: จุดลง = ตำแหน่งผู้เล่นตอนเริ่มเตือน (ไม่ตามเป้า) ผู้เล่นจึงกลิ้งหนีออกจากวงได้
 local function pounceTarget(m)
@@ -816,6 +965,10 @@ end
 
 local function updateBoss(m, now)
 	local cfg = m.Cfg
+	if cfg.Phase2 and not m.Enraged and m.HP <= m.MaxHP * cfg.Phase2.HPFraction then
+		enterPhase2(m, now)
+		return
+	end
 
 	-- เลือกตีคนที่ทำดาเมจใส่ตัวเองมากที่สุด (ที่ยังยืนอยู่); ถ้ายังไม่มีใครตี เลือกคนที่ใกล้สุดในระยะมองเห็น
 	-- Boss ไม่โจมตีคนบนกำแพง: ข้ามไปเลือกคนบนพื้น ถ้าไม่มีใครอยู่บนพื้นเลยก็ไปตีฐาน
@@ -834,7 +987,7 @@ local function updateBoss(m, now)
 	m.Target = best
 
 	-- เรียกลูกน้องเป็นระยะ (HowlTime: ยืนหอนก่อน ระหว่างนั้นไม่โจมตี — client เงยหน้าจาก attribute HowlUntil)
-	local summon = cfg.Summon
+	local summon = m.Summon
 	if summon and now >= m.NextSummon then
 		m.NextSummon = now + summon.Interval
 		local scale = Config.Waves.PlayerScale[math.clamp(m.PlayerCount, 1, #Config.Waves.PlayerScale)]
@@ -857,6 +1010,10 @@ local function updateBoss(m, now)
 	end
 
 	if cfg.Pounce and now >= m.NextPounce and tryPounce(m, now) then
+		return
+	end
+
+	if cfg.FireLine and now >= m.NextFireLine and tryFireLine(m, now, best and best.Character.HumanoidRootPart) then
 		return
 	end
 
@@ -1165,6 +1322,8 @@ local function update(m, now)
 		updateRanged(m, now)
 	elseif m.Cfg.Healer then
 		updateHealer(m, now)
+	elseif m.Cfg.Bomber then
+		updateBomber(m, now)
 	else
 		updateMelee(m, now)
 	end
@@ -1183,6 +1342,14 @@ function MonsterService.Init()
 	local blocked = Remotes:FindFirstChild("MonsterBlocked") or Instance.new("RemoteEvent")
 	blocked.Name = "MonsterBlocked"
 	blocked.Parent = Remotes
+	-- LineTelegraph(RemoteEvent -> client): (CFrame จุดเริ่ม+ทิศ, ยาว, กว้าง, วินาทีถึงจังหวะโดน)
+	local line = Remotes:FindFirstChild("LineTelegraph") or Instance.new("RemoteEvent")
+	line.Name = "LineTelegraph"
+	line.Parent = Remotes
+	-- FireEffect(RemoteEvent -> client): ("Explosion", จุด, รัศมี) | ("Line", CFrame, ยาว, กว้าง) | ("Puff", จุด) — Client/EmberFx
+	local fireEffect = Remotes:FindFirstChild("FireEffect") or Instance.new("RemoteEvent")
+	fireEffect.Name = "FireEffect"
+	fireEffect.Parent = Remotes
 
 	local accumulator = 0
 	RunService.Heartbeat:Connect(function(dt)

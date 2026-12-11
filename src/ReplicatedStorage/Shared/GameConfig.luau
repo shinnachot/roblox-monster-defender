@@ -456,6 +456,58 @@ Config.Monsters = {
 		HitSound = "Slam",
 		DeathSound = "WolfHowl",
 	},
+
+	-- ด่าน 5: ตัวระเบิดพลีชีพ วิ่งเข้าหาผู้เล่น/ประตู/ฐาน หยุดเตือน (วงแดง + ตัวกระพริบ) แล้วระเบิด
+	-- ฆ่าได้ก่อนเตือนจบ = ไม่ระเบิด; ระเบิดไม่ทำดาเมจใส่ monster ด้วยกัน
+	EmberImp = {
+		Template = "EmberImp",
+		Scale = 0.85,
+		DisplayName = "Ember Imp",
+		HP = 30,
+		BaseDamage = 60, -- ระเบิดใส่ฐาน/ประตู
+		WalkSpeed = 16,
+		Bomber = {
+			Radius = 10,
+			Damage = 35, -- ใส่ผู้เล่น
+			Fuse = 1.0, -- ยืนเตือนก่อนระเบิด (วินาที)
+			DetectRange = 25, -- ผู้เล่นบนพื้นที่ใกล้สุดในระยะนี้เป็นเป้า ไม่มีก็ไปประตู/ฐาน
+			TriggerRange = 6, -- เข้าใกล้เป้าเท่านี้ -> เริ่มเตือน
+		},
+		DeathAnim = { Name = "GoblinDeath", Start = 0.7, Hold = 2.3, Speed = 1.8 },
+		AttackSound = "ImpFuse",
+		HitSound = "Explosion",
+		DeathSound = "ImpDeath",
+	},
+
+	-- Boss ด่าน 5 (บอสสุดท้าย): ช้าแต่อึด — ค่าพลังของตัวเอง ไม่คูณตามด่าน
+	-- ทุบพื้นรอบตัว + เส้นไฟยาวไปทางเป้า; HP ถึงครึ่ง = เข้าเฟส 2 ครั้งเดียว (คำราม -> คูลดาวน์สั้นลง + เรียก Ember Imp)
+	MagmaGolem = {
+		Template = "MagmaGolem",
+		Scale = 1.45,
+		Boss = true,
+		DisplayName = "Magma Golem",
+		HP = 2400,
+		Damage = 35,
+		BaseDamage = 80,
+		WalkSpeed = 7,
+		AttackRange = 9,
+		AttackCooldown = 3.5,
+		-- เตือน 0.9 วิ = ช่วงชูแขนของท่า Slam ทั้งหมด (วงแดงขึ้นพร้อมเริ่มชูแขน)
+		Sweep = { Radius = 12, ArcDegrees = 360, Telegraph = 0 },
+		FireLine = { Interval = 8, Length = 40, Width = 6, Damage = 40, Telegraph = 1.0, Recover = 0.5 },
+		Phase2 = {
+			HPFraction = 0.5,
+			RoarTime = 1.5, -- คำรามเปลี่ยนเฟส ระหว่างนี้ไม่โจมตี
+			CooldownScale = 0.7, -- คูณคูลดาวน์ของท่าโจมตีทุกท่า
+			Summon = { Interval = 15, Kind = "EmberImp", Count = 3 },
+		},
+		AttackAnim = { Pose = "Slam", Windup = 0.8, Strike = 0.1, Recover = 0.5, HitAt = 1 },
+		DeathAnim = { Name = "GoblinDeath", Start = 0.7, Hold = 2.3, Speed = 0.7 },
+		AttackSound = "GolemAttack",
+		RoarSound = "GolemRoar",
+		HitSound = "Slam",
+		DeathSound = "GolemDeath",
+	},
 }
 
 -- โล่ของ monster กันการโจมตีนี้ไหม: look = ทิศที่ monster หัน, toAttacker = ทิศจาก monster ไปหาที่มาของการโจมตี
@@ -552,7 +604,7 @@ Config.Party = {
 -- Arena = ชื่อโมเดลใน ServerStorage.Arenas — ยังไม่มีโมเดลของด่านนั้นจะใช้ Stage1 แทน
 -- Lighting = ค่าของ Lighting, Atmosphere = ค่าของ Lighting.Atmosphere (ตั้งตอนเริ่มแมตช์, กลับเป็นด่าน 1 ตอนกลับ Lobby)
 -- Ambience = SoundId เสียงบรรยากาศวนตลอดแมตช์ (nil = ไม่มี)
--- Weather = สภาพอากาศที่ client แสดง ("Snow" หรือ nil)
+-- Weather = สภาพอากาศที่ client แสดง ("Snow", "Embers" หรือ nil)
 Config.Stages = {
 	[1] = {
 		Name = "Borderwood",
@@ -595,9 +647,12 @@ Config.Stages = {
 		Name = "Ember Caldera",
 		Color = Color3.fromRGB(230, 80, 50),
 		Arena = "Stage5",
-		Image = "rbxassetid://81922623542927", -- ภาพหน้าเลือกด่าน (ตอนนี้ = สนามด่าน 1 + แสงธีม; ถ่ายใหม่เมื่อสร้างฉากด่านนี้)
-		Lighting = { ClockTime = 0.5, Brightness = 1.2, Ambient = Color3.fromRGB(90, 45, 35), OutdoorAmbient = Color3.fromRGB(110, 55, 40) },
-		Atmosphere = { Density = 0.4, Offset = 0.1, Haze = 1.8, Glare = 0, Color = Color3.fromRGB(150, 70, 50), Decay = Color3.fromRGB(90, 30, 20) },
+		Image = "rbxassetid://72727327007092", -- ภาพหน้าเลือกด่าน
+		Ambience = "rbxassetid://9112823199", -- ลาวาเดือดครืน ๆ
+		Weather = "Embers", -- สะเก็ดไฟปลิวรอบกล้อง (Client/Weather)
+		-- หัวค่ำ ไม่ใช่เที่ยงคืน: แสงจันทร์ทำหมอกเป็นสีฟ้า; Ambient สว่างไว้ให้เห็น monster บนพื้นหินดำ
+		Lighting = { ClockTime = 18.35, Brightness = 2.2, Ambient = Color3.fromRGB(190, 135, 120), OutdoorAmbient = Color3.fromRGB(205, 145, 125) },
+		Atmosphere = { Density = 0.36, Offset = 0, Haze = 2.2, Glare = 0.4, Color = Color3.fromRGB(190, 90, 60), Decay = Color3.fromRGB(120, 35, 20) },
 	},
 }
 
@@ -645,12 +700,12 @@ Config.Waves = {
 			{ Goblin = 12, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 5, DireWolf = 6, BogShaman = 2, FrostShieldbearer = 4 },
 			{ OrcWarlord = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 3, BogShaman = 2, FrostShieldbearer = 3 },
 		},
-		[5] = {
-			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 2, GoblinMusketeer = 4 },
-			{ Goblin = 16, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 4 },
-			{ Goblin = 16, SkeletonArcher = 8, OrcBrute = 4, GoblinMusketeer = 6 },
-			{ Goblin = 18, SkeletonArcher = 8, OrcBrute = 6, GoblinMusketeer = 6 },
-			{ OrcWarlord = 1, Goblin = 10, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 6 },
+		[5] = { -- Ember Caldera: ทุกชนิดตั้งแต่ wave 1, Ember Imp เริ่ม wave 2, บอส Magma Golem (เฟส 2 เรียก Imp เพิ่ม)
+			{ Goblin = 12, SkeletonArcher = 5, OrcBrute = 2, GoblinMusketeer = 3, DireWolf = 6, BogShaman = 1, FrostShieldbearer = 2 },
+			{ Goblin = 12, SkeletonArcher = 5, OrcBrute = 3, GoblinMusketeer = 4, DireWolf = 6, BogShaman = 2, FrostShieldbearer = 3, EmberImp = 3 },
+			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 3, GoblinMusketeer = 4, DireWolf = 8, BogShaman = 2, FrostShieldbearer = 3, EmberImp = 5 },
+			{ Goblin = 14, SkeletonArcher = 6, OrcBrute = 4, GoblinMusketeer = 5, DireWolf = 8, BogShaman = 3, FrostShieldbearer = 4, EmberImp = 6 },
+			{ MagmaGolem = 1, Goblin = 8, SkeletonArcher = 4, OrcBrute = 2, GoblinMusketeer = 4, BogShaman = 2, FrostShieldbearer = 3, EmberImp = 3 },
 		},
 	},
 }
